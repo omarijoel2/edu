@@ -13,4 +13,8 @@ export interface EnrollmentStats {
   duplicateRecords: number;
   avgIntegrityScore: number;
   schoolsValidated: number;
+  crossSystemFlags: number;
+  cohortIssues: number;
+  rulesActive: number;
+  lastRunTimestamp?: string;
 }

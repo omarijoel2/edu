@@ -90,6 +90,16 @@ export interface CountyRiskEntry {
   capacityRisk: number;
 }
 
+export type EnrollmentAnomalyDetectionMethod =
+  (typeof EnrollmentAnomalyDetectionMethod)[keyof typeof EnrollmentAnomalyDetectionMethod];
+
+export const EnrollmentAnomalyDetectionMethod = {
+  "z-score": "z-score",
+  iqr: "iqr",
+  "rule-based": "rule-based",
+  "cross-system": "cross-system",
+} as const;
+
 export type EnrollmentAnomalyRiskLevel =
   (typeof EnrollmentAnomalyRiskLevel)[keyof typeof EnrollmentAnomalyRiskLevel];
 
@@ -99,18 +109,166 @@ export const EnrollmentAnomalyRiskLevel = {
   low: "low",
 } as const;
 
+export type EnrollmentAnomalyStatus =
+  (typeof EnrollmentAnomalyStatus)[keyof typeof EnrollmentAnomalyStatus];
+
+export const EnrollmentAnomalyStatus = {
+  flagged: "flagged",
+  "under-investigation": "under-investigation",
+  "under-review": "under-review",
+  resolved: "resolved",
+  escalated: "escalated",
+} as const;
+
 export interface EnrollmentAnomaly {
   id: string;
   schoolName: string;
+  nemisCode?: string;
   county: string;
   subcounty: string;
   anomalyType: string;
+  detectionMethod: EnrollmentAnomalyDetectionMethod;
   currentEnrollment: number;
   previousEnrollment: number;
   changePercent: number;
+  zScore?: number;
   riskLevel: EnrollmentAnomalyRiskLevel;
   flaggedDate: string;
-  status: string;
+  status: EnrollmentAnomalyStatus;
+  ruleTriggered?: string;
+}
+
+export type CrossSystemValidationTeacherRatioStatus =
+  (typeof CrossSystemValidationTeacherRatioStatus)[keyof typeof CrossSystemValidationTeacherRatioStatus];
+
+export const CrossSystemValidationTeacherRatioStatus = {
+  pass: "pass",
+  warning: "warning",
+  fail: "fail",
+} as const;
+
+export type CrossSystemValidationRegistryStatus =
+  (typeof CrossSystemValidationRegistryStatus)[keyof typeof CrossSystemValidationRegistryStatus];
+
+export const CrossSystemValidationRegistryStatus = {
+  active: "active",
+  inactive: "inactive",
+  pending: "pending",
+  deregistered: "deregistered",
+} as const;
+
+export type CrossSystemValidationCapacityStatus =
+  (typeof CrossSystemValidationCapacityStatus)[keyof typeof CrossSystemValidationCapacityStatus];
+
+export const CrossSystemValidationCapacityStatus = {
+  pass: "pass",
+  warning: "warning",
+  fail: "fail",
+} as const;
+
+export type CrossSystemValidationOverallStatus =
+  (typeof CrossSystemValidationOverallStatus)[keyof typeof CrossSystemValidationOverallStatus];
+
+export const CrossSystemValidationOverallStatus = {
+  pass: "pass",
+  warning: "warning",
+  fail: "fail",
+} as const;
+
+export interface CrossSystemValidation {
+  schoolId: string;
+  schoolName: string;
+  county: string;
+  subcounty: string;
+  nemisEnrollment: number;
+  teacherCount: number;
+  teacherRatio: number;
+  teacherRatioStatus: CrossSystemValidationTeacherRatioStatus;
+  registryStatus: CrossSystemValidationRegistryStatus;
+  infrastructureCapacity: number;
+  capacityUtilization: number;
+  capacityStatus: CrossSystemValidationCapacityStatus;
+  overallStatus: CrossSystemValidationOverallStatus;
+  lastChecked: string;
+}
+
+export type ValidationRuleRuleCategory =
+  (typeof ValidationRuleRuleCategory)[keyof typeof ValidationRuleRuleCategory];
+
+export const ValidationRuleRuleCategory = {
+  growth: "growth",
+  capacity: "capacity",
+  teacher: "teacher",
+  registry: "registry",
+  duplication: "duplication",
+} as const;
+
+export type ValidationRuleDetectionMethod =
+  (typeof ValidationRuleDetectionMethod)[keyof typeof ValidationRuleDetectionMethod];
+
+export const ValidationRuleDetectionMethod = {
+  "z-score": "z-score",
+  iqr: "iqr",
+  "rule-based": "rule-based",
+  "cross-system": "cross-system",
+} as const;
+
+export type ValidationRuleStatus =
+  (typeof ValidationRuleStatus)[keyof typeof ValidationRuleStatus];
+
+export const ValidationRuleStatus = {
+  active: "active",
+  paused: "paused",
+  draft: "draft",
+} as const;
+
+export interface ValidationRule {
+  ruleId: string;
+  ruleName: string;
+  ruleCategory: ValidationRuleRuleCategory;
+  description: string;
+  threshold: string;
+  detectionMethod: ValidationRuleDetectionMethod;
+  triggerCount: number;
+  status: ValidationRuleStatus;
+  lastTriggered?: string;
+}
+
+export interface EnrollmentTrend {
+  period: string;
+  year: number;
+  term: number;
+  totalEnrollment: number;
+  primaryEnrollment: number;
+  secondaryEnrollment: number;
+  anomalyCount: number;
+  integrityScore: number;
+}
+
+export type CohortProgressionSummaryRiskFlag =
+  (typeof CohortProgressionSummaryRiskFlag)[keyof typeof CohortProgressionSummaryRiskFlag];
+
+export const CohortProgressionSummaryRiskFlag = {
+  none: "none",
+  low: "low",
+  medium: "medium",
+  high: "high",
+} as const;
+
+export interface CohortProgressionSummary {
+  id: string;
+  cohortLabel: string;
+  startYear: number;
+  startGrade: string;
+  currentGrade: string;
+  county: string;
+  initialCount: number;
+  currentCount: number;
+  retentionRate: number;
+  missingTransitions: number;
+  abnormalShrinkage: boolean;
+  abnormalGrowth: boolean;
+  riskFlag: CohortProgressionSummaryRiskFlag;
 }
 
 export interface DuplicateLearner {
@@ -158,6 +316,10 @@ export interface EnrollmentStats {
   duplicateRecords: number;
   avgIntegrityScore: number;
   schoolsValidated: number;
+  crossSystemFlags: number;
+  cohortIssues: number;
+  rulesActive: number;
+  lastRunTimestamp?: string;
 }
 
 export interface CohortProgression {
@@ -695,6 +857,34 @@ export const GetEnrollmentAnomaliesRiskLevel = {
   high: "high",
   medium: "medium",
   low: "low",
+} as const;
+
+export type GetEnrollmentCrossSystemParams = {
+  status?: GetEnrollmentCrossSystemStatus;
+};
+
+export type GetEnrollmentCrossSystemStatus =
+  (typeof GetEnrollmentCrossSystemStatus)[keyof typeof GetEnrollmentCrossSystemStatus];
+
+export const GetEnrollmentCrossSystemStatus = {
+  pass: "pass",
+  warning: "warning",
+  fail: "fail",
+} as const;
+
+export type GetEnrollmentTrendsParams = {
+  county?: string;
+  level?: GetEnrollmentTrendsLevel;
+};
+
+export type GetEnrollmentTrendsLevel =
+  (typeof GetEnrollmentTrendsLevel)[keyof typeof GetEnrollmentTrendsLevel];
+
+export const GetEnrollmentTrendsLevel = {
+  primary: "primary",
+  secondary: "secondary",
+  tertiary: "tertiary",
+  all: "all",
 } as const;
 
 export type GetGhostSchoolsParams = {

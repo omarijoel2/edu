@@ -177,6 +177,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/EnrollmentStats"
 
+  /enrollment/cross-system:
+    get:
+      operationId: getEnrollmentCrossSystem
+      tags: [enrollment]
+      summary: Get cross-system validation results per school
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pass, warning, fail]
+      responses:
+        "200":
+          description: Cross-system validation results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CrossSystemValidation"
+
+  /enrollment/validation-rules:
+    get:
+      operationId: getEnrollmentValidationRules
+      tags: [enrollment]
+      summary: Get active validation rules and trigger counts
+      responses:
+        "200":
+          description: Validation rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ValidationRule"
+
+  /enrollment/trends:
+    get:
+      operationId: getEnrollmentTrends
+      tags: [enrollment]
+      summary: Get enrollment trend data over time
+      parameters:
+        - name: county
+          in: query
+          schema:
+            type: string
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [primary, secondary, tertiary, all]
+      responses:
+        "200":
+          description: Enrollment trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EnrollmentTrend"
+
+  /enrollment/cohort-progression:
+    get:
+      operationId: getEnrollmentCohortProgression
+      tags: [enrollment]
+      summary: Get cohort progression and grade transition validation
+      responses:
+        "200":
+          description: Cohort progression list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CohortProgressionSummary"
+
   # Module 02 - Attrition
   /attrition/cohorts:
     get:
@@ -808,17 +884,24 @@ components:
           type: string
         schoolName:
           type: string
+        nemisCode:
+          type: string
         county:
           type: string
         subcounty:
           type: string
         anomalyType:
           type: string
+        detectionMethod:
+          type: string
+          enum: [z-score, iqr, rule-based, cross-system]
         currentEnrollment:
           type: integer
         previousEnrollment:
           type: integer
         changePercent:
+          type: number
+        zScore:
           type: number
         riskLevel:
           type: string
@@ -827,7 +910,126 @@ components:
           type: string
         status:
           type: string
-      required: [id, schoolName, county, subcounty, anomalyType, currentEnrollment, previousEnrollment, changePercent, riskLevel, flaggedDate, status]
+          enum: [flagged, under-investigation, under-review, resolved, escalated]
+        ruleTriggered:
+          type: string
+      required: [id, schoolName, county, subcounty, anomalyType, detectionMethod, currentEnrollment, previousEnrollment, changePercent, riskLevel, flaggedDate, status]
+
+    CrossSystemValidation:
+      type: object
+      properties:
+        schoolId:
+          type: string
+        schoolName:
+          type: string
+        county:
+          type: string
+        subcounty:
+          type: string
+        nemisEnrollment:
+          type: integer
+        teacherCount:
+          type: integer
+        teacherRatio:
+          type: number
+        teacherRatioStatus:
+          type: string
+          enum: [pass, warning, fail]
+        registryStatus:
+          type: string
+          enum: [active, inactive, pending, deregistered]
+        infrastructureCapacity:
+          type: integer
+        capacityUtilization:
+          type: number
+        capacityStatus:
+          type: string
+          enum: [pass, warning, fail]
+        overallStatus:
+          type: string
+          enum: [pass, warning, fail]
+        lastChecked:
+          type: string
+      required: [schoolId, schoolName, county, subcounty, nemisEnrollment, teacherCount, teacherRatio, teacherRatioStatus, registryStatus, infrastructureCapacity, capacityUtilization, capacityStatus, overallStatus, lastChecked]
+
+    ValidationRule:
+      type: object
+      properties:
+        ruleId:
+          type: string
+        ruleName:
+          type: string
+        ruleCategory:
+          type: string
+          enum: [growth, capacity, teacher, registry, duplication]
+        description:
+          type: string
+        threshold:
+          type: string
+        detectionMethod:
+          type: string
+          enum: [z-score, iqr, rule-based, cross-system]
+        triggerCount:
+          type: integer
+        status:
+          type: string
+          enum: [active, paused, draft]
+        lastTriggered:
+          type: string
+      required: [ruleId, ruleName, ruleCategory, description, threshold, detectionMethod, triggerCount, status]
+
+    EnrollmentTrend:
+      type: object
+      properties:
+        period:
+          type: string
+        year:
+          type: integer
+        term:
+          type: integer
+        totalEnrollment:
+          type: integer
+        primaryEnrollment:
+          type: integer
+        secondaryEnrollment:
+          type: integer
+        anomalyCount:
+          type: integer
+        integrityScore:
+          type: number
+      required: [period, year, term, totalEnrollment, primaryEnrollment, secondaryEnrollment, anomalyCount, integrityScore]
+
+    CohortProgressionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        cohortLabel:
+          type: string
+        startYear:
+          type: integer
+        startGrade:
+          type: string
+        currentGrade:
+          type: string
+        county:
+          type: string
+        initialCount:
+          type: integer
+        currentCount:
+          type: integer
+        retentionRate:
+          type: number
+        missingTransitions:
+          type: integer
+        abnormalShrinkage:
+          type: boolean
+        abnormalGrowth:
+          type: boolean
+        riskFlag:
+          type: string
+          enum: [none, low, medium, high]
+      required: [id, cohortLabel, startYear, startGrade, currentGrade, county, initialCount, currentCount, retentionRate, missingTransitions, abnormalShrinkage, abnormalGrowth, riskFlag]
 
     DuplicateLearner:
       type: object
@@ -884,7 +1086,15 @@ components:
           type: number
         schoolsValidated:
           type: integer
-      required: [totalAnomalies, highRisk, mediumRisk, duplicateRecords, avgIntegrityScore, schoolsValidated]
+        crossSystemFlags:
+          type: integer
+        cohortIssues:
+          type: integer
+        rulesActive:
+          type: integer
+        lastRunTimestamp:
+          type: string
+      required: [totalAnomalies, highRisk, mediumRisk, duplicateRecords, avgIntegrityScore, schoolsValidated, crossSystemFlags, cohortIssues, rulesActive]
 
     CohortProgression:
       type: object

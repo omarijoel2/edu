@@ -21,14 +21,17 @@ import type {
   CapacityRecord,
   CapacityStats,
   CohortProgression,
+  CohortProgressionSummary,
   ComplianceScorecardEntry,
   CountyRiskEntry,
+  CrossSystemValidation,
   DashboardSummary,
   DataConfidenceEntry,
   DuplicateLearner,
   EarlyWarning,
   EnrollmentAnomaly,
   EnrollmentStats,
+  EnrollmentTrend,
   EquityRegion,
   EquityStats,
   ExecutiveBrief,
@@ -38,6 +41,8 @@ import type {
   GenderParityEntry,
   GetAuditCasesParams,
   GetEnrollmentAnomaliesParams,
+  GetEnrollmentCrossSystemParams,
+  GetEnrollmentTrendsParams,
   GetGhostSchoolsParams,
   GhostLearner,
   GhostSchool,
@@ -55,6 +60,7 @@ import type {
   SkillsGapEntry,
   SkillsStats,
   TransitionRate,
+  ValidationRule,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -764,6 +770,366 @@ export function useGetEnrollmentStats<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetEnrollmentStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get cross-system validation results per school
+ */
+export const getGetEnrollmentCrossSystemUrl = (
+  params?: GetEnrollmentCrossSystemParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/enrollment/cross-system?${stringifiedParams}`
+    : `/api/enrollment/cross-system`;
+};
+
+export const getEnrollmentCrossSystem = async (
+  params?: GetEnrollmentCrossSystemParams,
+  options?: RequestInit,
+): Promise<CrossSystemValidation[]> => {
+  return customFetch<CrossSystemValidation[]>(
+    getGetEnrollmentCrossSystemUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetEnrollmentCrossSystemQueryKey = (
+  params?: GetEnrollmentCrossSystemParams,
+) => {
+  return [`/api/enrollment/cross-system`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetEnrollmentCrossSystemQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEnrollmentCrossSystem>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetEnrollmentCrossSystemParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEnrollmentCrossSystem>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetEnrollmentCrossSystemQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEnrollmentCrossSystem>>
+  > = ({ signal }) =>
+    getEnrollmentCrossSystem(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentCrossSystem>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEnrollmentCrossSystemQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEnrollmentCrossSystem>>
+>;
+export type GetEnrollmentCrossSystemQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get cross-system validation results per school
+ */
+
+export function useGetEnrollmentCrossSystem<
+  TData = Awaited<ReturnType<typeof getEnrollmentCrossSystem>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetEnrollmentCrossSystemParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEnrollmentCrossSystem>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEnrollmentCrossSystemQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get active validation rules and trigger counts
+ */
+export const getGetEnrollmentValidationRulesUrl = () => {
+  return `/api/enrollment/validation-rules`;
+};
+
+export const getEnrollmentValidationRules = async (
+  options?: RequestInit,
+): Promise<ValidationRule[]> => {
+  return customFetch<ValidationRule[]>(getGetEnrollmentValidationRulesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetEnrollmentValidationRulesQueryKey = () => {
+  return [`/api/enrollment/validation-rules`] as const;
+};
+
+export const getGetEnrollmentValidationRulesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEnrollmentValidationRules>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentValidationRules>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetEnrollmentValidationRulesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEnrollmentValidationRules>>
+  > = ({ signal }) =>
+    getEnrollmentValidationRules({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentValidationRules>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEnrollmentValidationRulesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEnrollmentValidationRules>>
+>;
+export type GetEnrollmentValidationRulesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get active validation rules and trigger counts
+ */
+
+export function useGetEnrollmentValidationRules<
+  TData = Awaited<ReturnType<typeof getEnrollmentValidationRules>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentValidationRules>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEnrollmentValidationRulesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get enrollment trend data over time
+ */
+export const getGetEnrollmentTrendsUrl = (
+  params?: GetEnrollmentTrendsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/enrollment/trends?${stringifiedParams}`
+    : `/api/enrollment/trends`;
+};
+
+export const getEnrollmentTrends = async (
+  params?: GetEnrollmentTrendsParams,
+  options?: RequestInit,
+): Promise<EnrollmentTrend[]> => {
+  return customFetch<EnrollmentTrend[]>(getGetEnrollmentTrendsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetEnrollmentTrendsQueryKey = (
+  params?: GetEnrollmentTrendsParams,
+) => {
+  return [`/api/enrollment/trends`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetEnrollmentTrendsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEnrollmentTrends>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetEnrollmentTrendsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEnrollmentTrends>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetEnrollmentTrendsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEnrollmentTrends>>
+  > = ({ signal }) =>
+    getEnrollmentTrends(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentTrends>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEnrollmentTrendsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEnrollmentTrends>>
+>;
+export type GetEnrollmentTrendsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get enrollment trend data over time
+ */
+
+export function useGetEnrollmentTrends<
+  TData = Awaited<ReturnType<typeof getEnrollmentTrends>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetEnrollmentTrendsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEnrollmentTrends>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEnrollmentTrendsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get cohort progression and grade transition validation
+ */
+export const getGetEnrollmentCohortProgressionUrl = () => {
+  return `/api/enrollment/cohort-progression`;
+};
+
+export const getEnrollmentCohortProgression = async (
+  options?: RequestInit,
+): Promise<CohortProgressionSummary[]> => {
+  return customFetch<CohortProgressionSummary[]>(
+    getGetEnrollmentCohortProgressionUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetEnrollmentCohortProgressionQueryKey = () => {
+  return [`/api/enrollment/cohort-progression`] as const;
+};
+
+export const getGetEnrollmentCohortProgressionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEnrollmentCohortProgression>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentCohortProgression>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetEnrollmentCohortProgressionQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEnrollmentCohortProgression>>
+  > = ({ signal }) =>
+    getEnrollmentCohortProgression({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentCohortProgression>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEnrollmentCohortProgressionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEnrollmentCohortProgression>>
+>;
+export type GetEnrollmentCohortProgressionQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get cohort progression and grade transition validation
+ */
+
+export function useGetEnrollmentCohortProgression<
+  TData = Awaited<ReturnType<typeof getEnrollmentCohortProgression>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEnrollmentCohortProgression>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEnrollmentCohortProgressionQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

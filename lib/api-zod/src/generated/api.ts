@@ -89,15 +89,25 @@ export const GetEnrollmentAnomaliesQueryParams = zod.object({
 export const GetEnrollmentAnomaliesResponseItem = zod.object({
   id: zod.string(),
   schoolName: zod.string(),
+  nemisCode: zod.string().optional(),
   county: zod.string(),
   subcounty: zod.string(),
   anomalyType: zod.string(),
+  detectionMethod: zod.enum(["z-score", "iqr", "rule-based", "cross-system"]),
   currentEnrollment: zod.number(),
   previousEnrollment: zod.number(),
   changePercent: zod.number(),
+  zScore: zod.number().optional(),
   riskLevel: zod.enum(["high", "medium", "low"]),
   flaggedDate: zod.string(),
-  status: zod.string(),
+  status: zod.enum([
+    "flagged",
+    "under-investigation",
+    "under-review",
+    "resolved",
+    "escalated",
+  ]),
+  ruleTriggered: zod.string().optional(),
 });
 export const GetEnrollmentAnomaliesResponse = zod.array(
   GetEnrollmentAnomaliesResponseItem,
@@ -145,7 +155,106 @@ export const GetEnrollmentStatsResponse = zod.object({
   duplicateRecords: zod.number(),
   avgIntegrityScore: zod.number(),
   schoolsValidated: zod.number(),
+  crossSystemFlags: zod.number(),
+  cohortIssues: zod.number(),
+  rulesActive: zod.number(),
+  lastRunTimestamp: zod.string().optional(),
 });
+
+/**
+ * @summary Get cross-system validation results per school
+ */
+export const GetEnrollmentCrossSystemQueryParams = zod.object({
+  status: zod.enum(["pass", "warning", "fail"]).optional(),
+});
+
+export const GetEnrollmentCrossSystemResponseItem = zod.object({
+  schoolId: zod.string(),
+  schoolName: zod.string(),
+  county: zod.string(),
+  subcounty: zod.string(),
+  nemisEnrollment: zod.number(),
+  teacherCount: zod.number(),
+  teacherRatio: zod.number(),
+  teacherRatioStatus: zod.enum(["pass", "warning", "fail"]),
+  registryStatus: zod.enum(["active", "inactive", "pending", "deregistered"]),
+  infrastructureCapacity: zod.number(),
+  capacityUtilization: zod.number(),
+  capacityStatus: zod.enum(["pass", "warning", "fail"]),
+  overallStatus: zod.enum(["pass", "warning", "fail"]),
+  lastChecked: zod.string(),
+});
+export const GetEnrollmentCrossSystemResponse = zod.array(
+  GetEnrollmentCrossSystemResponseItem,
+);
+
+/**
+ * @summary Get active validation rules and trigger counts
+ */
+export const GetEnrollmentValidationRulesResponseItem = zod.object({
+  ruleId: zod.string(),
+  ruleName: zod.string(),
+  ruleCategory: zod.enum([
+    "growth",
+    "capacity",
+    "teacher",
+    "registry",
+    "duplication",
+  ]),
+  description: zod.string(),
+  threshold: zod.string(),
+  detectionMethod: zod.enum(["z-score", "iqr", "rule-based", "cross-system"]),
+  triggerCount: zod.number(),
+  status: zod.enum(["active", "paused", "draft"]),
+  lastTriggered: zod.string().optional(),
+});
+export const GetEnrollmentValidationRulesResponse = zod.array(
+  GetEnrollmentValidationRulesResponseItem,
+);
+
+/**
+ * @summary Get enrollment trend data over time
+ */
+export const GetEnrollmentTrendsQueryParams = zod.object({
+  county: zod.coerce.string().optional(),
+  level: zod.enum(["primary", "secondary", "tertiary", "all"]).optional(),
+});
+
+export const GetEnrollmentTrendsResponseItem = zod.object({
+  period: zod.string(),
+  year: zod.number(),
+  term: zod.number(),
+  totalEnrollment: zod.number(),
+  primaryEnrollment: zod.number(),
+  secondaryEnrollment: zod.number(),
+  anomalyCount: zod.number(),
+  integrityScore: zod.number(),
+});
+export const GetEnrollmentTrendsResponse = zod.array(
+  GetEnrollmentTrendsResponseItem,
+);
+
+/**
+ * @summary Get cohort progression and grade transition validation
+ */
+export const GetEnrollmentCohortProgressionResponseItem = zod.object({
+  id: zod.string(),
+  cohortLabel: zod.string(),
+  startYear: zod.number(),
+  startGrade: zod.string(),
+  currentGrade: zod.string(),
+  county: zod.string(),
+  initialCount: zod.number(),
+  currentCount: zod.number(),
+  retentionRate: zod.number(),
+  missingTransitions: zod.number(),
+  abnormalShrinkage: zod.boolean(),
+  abnormalGrowth: zod.boolean(),
+  riskFlag: zod.enum(["none", "low", "medium", "high"]),
+});
+export const GetEnrollmentCohortProgressionResponse = zod.array(
+  GetEnrollmentCohortProgressionResponseItem,
+);
 
 /**
  * @summary Get cohort progression data

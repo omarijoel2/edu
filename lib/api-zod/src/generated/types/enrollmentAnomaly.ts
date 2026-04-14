@@ -5,18 +5,24 @@
  * Education Integrity & Capacity Intelligence Layer API
  * OpenAPI spec version: 0.1.0
  */
+import type { EnrollmentAnomalyDetectionMethod } from "./enrollmentAnomalyDetectionMethod";
 import type { EnrollmentAnomalyRiskLevel } from "./enrollmentAnomalyRiskLevel";
+import type { EnrollmentAnomalyStatus } from "./enrollmentAnomalyStatus";
 
 export interface EnrollmentAnomaly {
   id: string;
   schoolName: string;
+  nemisCode?: string;
   county: string;
   subcounty: string;
   anomalyType: string;
+  detectionMethod: EnrollmentAnomalyDetectionMethod;
   currentEnrollment: number;
   previousEnrollment: number;
   changePercent: number;
+  zScore?: number;
   riskLevel: EnrollmentAnomalyRiskLevel;
   flaggedDate: string;
-  status: string;
+  status: EnrollmentAnomalyStatus;
+  ruleTriggered?: string;
 }
