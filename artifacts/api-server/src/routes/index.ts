@@ -13,6 +13,7 @@ import equityRouter from "./equity";
 import executiveRouter from "./executive";
 import auditRouter from "./audit";
 import integrationRouter from "./integration";
+import mdmRouter from "./mdm";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use("/equity", equityRouter);
 router.use("/executive", executiveRouter);
 router.use("/audit", auditRouter);
 router.use("/integration", integrationRouter);
+router.use("/mdm", mdmRouter);
 
 export default router;

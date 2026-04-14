@@ -46,6 +46,11 @@ import {
   Workflow,
   BookMarked,
   BarChart4,
+  FolderKanban,
+  Building,
+  GraduationCap as GraduationCapIcon,
+  MapPinned,
+  Merge,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
@@ -248,10 +253,24 @@ const modules: ModuleDef[] = [
     icon: Database,
     group: "Infrastructure",
     sections: [
-      { id: "overview",   label: "Overview",       icon: LayoutDashboard },
-      { id: "pipelines",  label: "Pipeline Monitor",icon: Workflow },
-      { id: "catalog",    label: "Data Catalog",   icon: BookMarked },
+      { id: "overview",   label: "Overview",        icon: LayoutDashboard },
+      { id: "pipelines",  label: "Pipeline Monitor", icon: Workflow },
+      { id: "catalog",    label: "Data Catalog",    icon: BookMarked },
       { id: "quality",    label: "Quality Dashboard",icon: BarChart4 },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "MDM & Registry",
+    path: "/mdm",
+    icon: FolderKanban,
+    group: "Infrastructure",
+    sections: [
+      { id: "overview",      label: "Overview",           icon: LayoutDashboard },
+      { id: "institutions",  label: "Institutions",       icon: Building },
+      { id: "programs",      label: "Programs",           icon: GraduationCapIcon },
+      { id: "geography",     label: "Geography",          icon: MapPinned },
+      { id: "steward",       label: "Steward Workspace",  icon: Merge },
     ],
     defaultSection: "overview",
   },
