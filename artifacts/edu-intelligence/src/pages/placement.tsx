@@ -43,7 +43,20 @@ export default function Placement() {
         </div>
       </div>
 
-
+      {section === "overview" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {loadingStats ? (
+            Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
+          ) : stats && (
+            <>
+              <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><GraduationCap className="h-3 w-3" />Total Placements</div><div className="text-2xl font-bold">{formatNumber(stats.totalPlacements)}</div><div className="text-xs text-muted-foreground mt-1">Current cycle</div></CardContent></Card>
+              <Card className="border-l-4 border-l-emerald-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><ArrowRight className="h-3 w-3 text-emerald-500" />Conversion Rate</div><div className="text-2xl font-bold text-primary">{stats.conversionRate}%</div><div className="text-xs text-muted-foreground mt-1">Offered → Enrolled</div></CardContent></Card>
+              <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Percent className="h-3 w-3 text-primary" />Avg Fill Rate</div><div className="text-2xl font-bold">{stats.avgFillRate}%</div><div className="text-xs text-muted-foreground mt-1">{stats.overSubscribedPrograms} over, {stats.underSubscribedPrograms} under</div></CardContent></Card>
+              <Card className="border-l-4 border-l-amber-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><TrendingDown className="h-3 w-3 text-amber-500" />Placement Leakage</div><div className="text-2xl font-bold text-amber-500">{formatNumber(stats.placementLeakage)}</div><div className="text-xs text-muted-foreground mt-1">Not reporting to campus</div></CardContent></Card>
+            </>
+          )}
+        </div>
+      )}
 
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">

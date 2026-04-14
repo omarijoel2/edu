@@ -57,6 +57,14 @@ export default function Executive() {
         </div>
       </div>
 
+      {section === "overview" && (
+        <div className="grid grid-cols-3 gap-3">
+          <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><FileText className="h-3 w-3 text-primary" />Intelligence Briefs</div><div className="text-2xl font-bold">{briefs?.length || "—"}</div><div className="text-xs text-muted-foreground mt-1">{briefs?.filter(b => b.status === "published").length || 0} published</div></CardContent></Card>
+          <Card className="border-l-4 border-l-amber-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Calculator className="h-3 w-3 text-amber-500" />Policy Scenarios</div><div className="text-2xl font-bold">{scenarios?.length || "—"}</div><div className="text-xs text-muted-foreground mt-1">{scenarios?.filter(s => s.confidence === "high").length || 0} high confidence</div></CardContent></Card>
+          <Card className="border-l-4 border-l-emerald-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><History className="h-3 w-3 text-emerald-500" />Decisions Logged</div><div className="text-2xl font-bold">{decisions?.length || "—"}</div><div className="text-xs text-muted-foreground mt-1">{decisions?.filter(d => d.implementationStatus === "completed").length || 0} completed</div></CardContent></Card>
+        </div>
+      )}
+
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 gap-4">

@@ -66,6 +66,21 @@ export default function Audit() {
 
 
 
+      {section === "overview" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {loadingStats ? (
+            Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
+          ) : stats && (
+            <>
+              <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><FileWarning className="h-3 w-3" />Open Cases</div><div className="text-2xl font-bold text-primary">{formatNumber(stats.openCases)}</div><div className="text-xs text-muted-foreground mt-1 font-mono">{formatNumber(stats.escalatedCases)} escalated</div></CardContent></Card>
+              <Card className="border-l-4 border-l-destructive"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Clock className="h-3 w-3 text-destructive" />Overdue Cases</div><div className="text-2xl font-bold text-destructive">{formatNumber(stats.overdueCases)}</div><div className="text-xs text-muted-foreground mt-1">SLA exceeded</div></CardContent></Card>
+              <Card className="border-l-4 border-l-amber-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Banknote className="h-3 w-3 text-amber-500" />Financial Exposure</div><div className="text-xl font-bold text-amber-500">{formatCurrency(stats.totalFinancialExposure)}</div><div className="text-xs text-emerald-500 mt-1 font-mono">Rec: {formatCurrency(stats.recoveredAmount)}</div></CardContent></Card>
+              <Card className="border-l-4 border-l-emerald-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><ShieldCheck className="h-3 w-3 text-emerald-500" />Avg Resolution</div><div className="text-2xl font-bold">{stats.avgTimeToClose} days</div><div className="text-xs text-muted-foreground mt-1">Time to close</div></CardContent></Card>
+            </>
+          )}
+        </div>
+      )}
+
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

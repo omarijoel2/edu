@@ -59,6 +59,21 @@ export default function Reconciliation() {
 
 
 
+      {section === "overview" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {loadingStats ? (
+            Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
+          ) : stats && (
+            <>
+              <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><GitMerge className="h-3 w-3" />Systems Reconciled</div><div className="text-2xl font-bold">{stats.systemsReconciled}</div><div className="text-xs text-muted-foreground mt-1">Last run: {new Date(stats.lastRunDate).toLocaleDateString()}</div></CardContent></Card>
+              <Card className="border-l-4 border-l-emerald-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><ShieldCheck className="h-3 w-3 text-emerald-500" />Confidence Score</div><div className="text-2xl font-bold text-primary">{stats.overallConfidenceScore}%</div><div className="text-xs text-muted-foreground mt-1">Overall data integrity</div></CardContent></Card>
+              <Card className="border-l-4 border-l-destructive"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertOctagon className="h-3 w-3 text-destructive" />Active Discrepancies</div><div className="text-2xl font-bold">{formatNumber(stats.totalDiscrepancies)}</div><div className="text-xs text-destructive/80 mt-1 font-mono">{formatNumber(stats.criticalDiscrepancies)} critical</div></CardContent></Card>
+              <Card className="border-l-4 border-l-emerald-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><CheckSquare className="h-3 w-3 text-emerald-500" />Resolved Cases</div><div className="text-2xl font-bold text-emerald-500">{formatNumber(stats.resolvedDiscrepancies)}</div><div className="text-xs text-muted-foreground mt-1">Current period</div></CardContent></Card>
+            </>
+          )}
+        </div>
+      )}
+
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
