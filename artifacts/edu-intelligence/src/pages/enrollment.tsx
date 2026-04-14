@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useSection } from "@/hooks/use-section";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetEnrollmentAnomalies, useGetEnrollmentDuplicates,
@@ -748,6 +749,7 @@ function StatCard({ icon, label, value, sub, accent }: { icon: React.ReactNode; 
 
 export default function Enrollment() {
   const qc = useQueryClient();
+  const [section, setSection] = useSection("anomalies");
   const [anomalyRiskLevel, setAnomalyRiskLevel] = useState("all");
   const [anomalyStatus, setAnomalyStatus] = useState("all");
   const [anomalyMethod, setAnomalyMethod] = useState("all");
@@ -818,21 +820,7 @@ export default function Enrollment() {
         </>)}
       </div>
 
-      <Tabs defaultValue="anomalies" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList className="bg-muted h-9">
-            <TabsTrigger value="anomalies" className="text-xs gap-1.5">
-              Anomalies {highRiskCount > 0 && <span className="bg-red-500 text-white text-[10px] rounded-full px-1.5 font-bold">{highRiskCount}</span>}
-            </TabsTrigger>
-            <TabsTrigger value="duplicates" className="text-xs">Duplicates</TabsTrigger>
-            <TabsTrigger value="cross-system" className="text-xs">Cross-System</TabsTrigger>
-            <TabsTrigger value="cohorts" className="text-xs">Cohorts</TabsTrigger>
-            <TabsTrigger value="trends" className="text-xs">Trends</TabsTrigger>
-            <TabsTrigger value="rules" className="text-xs">Rules</TabsTrigger>
-            <TabsTrigger value="scores" className="text-xs">Scores</TabsTrigger>
-            <TabsTrigger value="audit-log" className="text-xs gap-1"><ClipboardList className="h-3 w-3" />Audit</TabsTrigger>
-          </TabsList>
-        </div>
+      <Tabs value={section} onValueChange={setSection} className="space-y-4">
 
         {/* ─── ANOMALIES ─── */}
         <TabsContent value="anomalies" className="space-y-3">

@@ -1517,6 +1517,10 @@ components:
           type: string
         county:
           type: string
+        subcounty:
+          type: string
+        nemisCode:
+          type: string
         warningType:
           type: string
         riskScore:
@@ -1527,7 +1531,20 @@ components:
           type: string
         flaggedDate:
           type: string
-      required: [id, schoolName, county, warningType, riskScore, affectedLearners, recommendedAction, flaggedDate]
+        status:
+          type: string
+          enum: [unacknowledged, acknowledged]
+        acknowledgedBy:
+          type: string
+        acknowledgedAt:
+          type: string
+        actionTaken:
+          type: string
+        interventionType:
+          type: string
+        notes:
+          type: string
+      required: [id, schoolName, county, warningType, riskScore, affectedLearners, recommendedAction, flaggedDate, status]
 
     AttritionStats:
       type: object

@@ -5,14 +5,23 @@
  * Education Integrity & Capacity Intelligence Layer API
  * OpenAPI spec version: 0.1.0
  */
+import type { EarlyWarningStatus } from "./earlyWarningStatus";
 
 export interface EarlyWarning {
   id: string;
   schoolName: string;
   county: string;
+  subcounty?: string;
+  nemisCode?: string;
   warningType: string;
   riskScore: number;
   affectedLearners: number;
   recommendedAction: string;
   flaggedDate: string;
+  status: EarlyWarningStatus;
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  actionTaken?: string;
+  interventionType?: string;
+  notes?: string;
 }

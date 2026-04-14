@@ -468,15 +468,31 @@ export interface TransitionRate {
   year: number;
 }
 
+export type EarlyWarningStatus =
+  (typeof EarlyWarningStatus)[keyof typeof EarlyWarningStatus];
+
+export const EarlyWarningStatus = {
+  unacknowledged: "unacknowledged",
+  acknowledged: "acknowledged",
+} as const;
+
 export interface EarlyWarning {
   id: string;
   schoolName: string;
   county: string;
+  subcounty?: string;
+  nemisCode?: string;
   warningType: string;
   riskScore: number;
   affectedLearners: number;
   recommendedAction: string;
   flaggedDate: string;
+  status: EarlyWarningStatus;
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  actionTaken?: string;
+  interventionType?: string;
+  notes?: string;
 }
 
 export interface AttritionStats {

@@ -42,6 +42,7 @@ export * from "./dataConfidenceEntryLevel";
 export * from "./deleteEnrollmentValidationRule200";
 export * from "./duplicateLearner";
 export * from "./earlyWarning";
+export * from "./earlyWarningStatus";
 export * from "./enrollmentAnomaly";
 export * from "./enrollmentAnomalyDetectionMethod";
 export * from "./enrollmentAnomalyRiskLevel";

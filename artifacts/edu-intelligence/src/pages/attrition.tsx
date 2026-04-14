@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useSection } from "@/hooks/use-section";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetAttritionCohorts, useGetAttritionHotspots, useGetTransitionRates,
@@ -332,6 +333,7 @@ function StatCard({ icon, label, value, sub, accent, trend }: { icon: React.Reac
 
 export default function Attrition() {
   const qc = useQueryClient();
+  const [section, setSection] = useSection("overview");
   const [transitionFilter, setTransitionFilter] = useState("all");
   const [cohortLevelFilter, setCohortLevelFilter] = useState("all");
   const [riskTierFilter, setRiskTierFilter] = useState("all");
@@ -401,19 +403,7 @@ export default function Attrition() {
         </>)}
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="bg-muted h-9 flex-wrap">
-          <TabsTrigger value="overview" className="text-xs">Overview</TabsTrigger>
-          <TabsTrigger value="cohorts" className="text-xs">Cohort Tracker</TabsTrigger>
-          <TabsTrigger value="transitions" className="text-xs">Transition Rates</TabsTrigger>
-          <TabsTrigger value="hotspots" className="text-xs">Hotspots</TabsTrigger>
-          <TabsTrigger value="warnings" className="text-xs flex items-center gap-1.5">
-            Early Warnings
-            {pendingWarnings > 0 && <span className="bg-amber-500 text-black text-[10px] rounded-full px-1.5 font-bold">{pendingWarnings}</span>}
-          </TabsTrigger>
-          <TabsTrigger value="gender" className="text-xs">Gender Analysis</TabsTrigger>
-          <TabsTrigger value="school-risk" className="text-xs">School Risk Scores</TabsTrigger>
-        </TabsList>
+      <Tabs value={section} onValueChange={setSection} className="space-y-4">
 
         {/* ─── OVERVIEW ─── */}
         <TabsContent value="overview" className="space-y-4">

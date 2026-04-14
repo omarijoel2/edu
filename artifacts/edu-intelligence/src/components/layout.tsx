@@ -1,21 +1,47 @@
 import * as React from "react";
 import { Link, useLocation } from "wouter";
-import { 
-  BarChart3, 
-  ShieldAlert, 
-  Users, 
-  Building2, 
-  Ghost, 
-  Wallet, 
-  GitMerge, 
-  GraduationCap, 
-  Briefcase, 
-  Map, 
-  FileText, 
+import {
+  BarChart3,
+  ShieldAlert,
+  Users,
+  Building2,
+  Ghost,
+  Wallet,
+  GitMerge,
+  GraduationCap,
+  Briefcase,
+  Map,
+  FileText,
   CheckCircle,
-  Menu,
   Moon,
-  Sun
+  Sun,
+  ChevronRight,
+  AlertTriangle,
+  Copy,
+  ArrowRightLeft,
+  BookOpen,
+  TrendingUp,
+  ClipboardList,
+  ListChecks,
+  LayoutDashboard,
+  TrendingDown,
+  Flame,
+  Bell,
+  UserCheck,
+  ShieldCheck,
+  Activity,
+  Layers,
+  Zap,
+  Navigation,
+  MapPin,
+  BrainCircuit,
+  ScrollText,
+  Search,
+  BarChart2,
+  ArrowUpRight,
+  PieChart,
+  Trophy,
+  Target,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
@@ -29,85 +55,369 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
-  useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 
-const modules = [
-  { name: "Command Center", path: "/", icon: BarChart3, group: "Overview" },
-  { name: "Enrollment Integrity", path: "/enrollment", icon: ShieldAlert, group: "Intelligence" },
-  { name: "Attrition & Transition", path: "/attrition", icon: Users, group: "Intelligence" },
-  { name: "Capacity Utilization", path: "/capacity", icon: Building2, group: "Intelligence" },
-  { name: "Ghost Detection", path: "/ghost", icon: Ghost, group: "Intelligence" },
-  { name: "Funding Alignment", path: "/funding", icon: Wallet, group: "Intelligence" },
-  { name: "Cross-System Reconciliation", path: "/reconciliation", icon: GitMerge, group: "Intelligence" },
-  { name: "University Placement", path: "/placement", icon: GraduationCap, group: "Intelligence" },
-  { name: "Skills & Workforce", path: "/skills", icon: Briefcase, group: "Intelligence" },
-  { name: "Equity & Geography", path: "/equity", icon: Map, group: "Intelligence" },
-  { name: "Executive Decision", path: "/executive", icon: FileText, group: "Leadership" },
-  { name: "Audit & Compliance", path: "/audit", icon: CheckCircle, group: "Leadership" },
+// ─────────────────────────────────────────────────────────────────────────────
+// Module + sub-section definitions
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface Section {
+  id: string;
+  label: string;
+  icon: React.ElementType;
+  badge?: (loc: string) => string | number | null;
+}
+
+interface ModuleDef {
+  name: string;
+  path: string;
+  icon: React.ElementType;
+  group: string;
+  sections?: Section[];
+  defaultSection?: string;
+}
+
+const modules: ModuleDef[] = [
+  {
+    name: "Command Center",
+    path: "/",
+    icon: BarChart3,
+    group: "Overview",
+  },
+  {
+    name: "Enrollment Integrity",
+    path: "/enrollment",
+    icon: ShieldAlert,
+    group: "Intelligence",
+    defaultSection: "anomalies",
+    sections: [
+      { id: "anomalies",    label: "Anomalies",       icon: AlertTriangle },
+      { id: "duplicates",   label: "Duplicates",      icon: Copy },
+      { id: "cross-system", label: "Cross-System",    icon: ArrowRightLeft },
+      { id: "cohorts",      label: "Cohorts",         icon: BookOpen },
+      { id: "trends",       label: "Trends",          icon: TrendingUp },
+      { id: "rules",        label: "Rules",           icon: ListChecks },
+      { id: "scores",       label: "Scores",          icon: ShieldCheck },
+      { id: "audit-log",    label: "Audit Log",       icon: ClipboardList },
+    ],
+  },
+  {
+    name: "Attrition & Transition",
+    path: "/attrition",
+    icon: Users,
+    group: "Intelligence",
+    defaultSection: "overview",
+    sections: [
+      { id: "overview",     label: "Overview",        icon: LayoutDashboard },
+      { id: "cohorts",      label: "Cohort Tracker",  icon: Layers },
+      { id: "transitions",  label: "Transition Rates",icon: ArrowRightLeft },
+      { id: "hotspots",     label: "Hotspots",        icon: Flame },
+      { id: "warnings",     label: "Early Warnings",  icon: Bell },
+      { id: "gender",       label: "Gender Analysis", icon: UserCheck },
+      { id: "school-risk",  label: "School Risk",     icon: Activity },
+    ],
+  },
+  {
+    name: "Capacity Utilization",
+    path: "/capacity",
+    icon: Building2,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",      label: "Overview",       icon: LayoutDashboard },
+      { id: "utilization",   label: "Utilization",    icon: BarChart2 },
+      { id: "overcrowded",   label: "Overcrowded",    icon: AlertTriangle },
+      { id: "underutilized", label: "Underutilized",  icon: TrendingDown },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Ghost Detection",
+    path: "/ghost",
+    icon: Ghost,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",  label: "Overview",       icon: LayoutDashboard },
+      { id: "schools",   label: "Ghost Schools",  icon: Ghost },
+      { id: "learners",  label: "Ghost Learners", icon: Users },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Funding Alignment",
+    path: "/funding",
+    icon: Wallet,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",      label: "Overview",        icon: LayoutDashboard },
+      { id: "discrepancies", label: "Discrepancies",   icon: AlertTriangle },
+      { id: "alignment",     label: "Alignment Map",   icon: MapPin },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Cross-System Reconciliation",
+    path: "/reconciliation",
+    icon: GitMerge,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",      label: "Overview",        icon: LayoutDashboard },
+      { id: "discrepancies", label: "Discrepancies",   icon: AlertTriangle },
+      { id: "confidence",    label: "Confidence Index",icon: ShieldCheck },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "University Placement",
+    path: "/placement",
+    icon: GraduationCap,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",  label: "Overview",         icon: LayoutDashboard },
+      { id: "outcomes",  label: "Outcomes",         icon: Trophy },
+      { id: "capacity",  label: "Demand & Capacity",icon: Target },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Skills & Workforce",
+    path: "/skills",
+    icon: Briefcase,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",   label: "Overview",        icon: LayoutDashboard },
+      { id: "gap",        label: "Gap Analysis",    icon: BrainCircuit },
+      { id: "alignment",  label: "Alignment Index", icon: Navigation },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Equity & Geography",
+    path: "/equity",
+    icon: Map,
+    group: "Intelligence",
+    sections: [
+      { id: "overview",  label: "Overview",       icon: LayoutDashboard },
+      { id: "map",       label: "Equity Map",     icon: MapPin },
+      { id: "analysis",  label: "Analysis",       icon: PieChart },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Executive Decision",
+    path: "/executive",
+    icon: FileText,
+    group: "Leadership",
+    sections: [
+      { id: "overview",   label: "Overview",      icon: LayoutDashboard },
+      { id: "briefs",     label: "Briefs",        icon: ScrollText },
+      { id: "scenarios",  label: "Scenarios",     icon: BrainCircuit },
+      { id: "decisions",  label: "Decisions",     icon: CheckCircle },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Audit & Compliance",
+    path: "/audit",
+    icon: CheckCircle,
+    group: "Leadership",
+    sections: [
+      { id: "overview",   label: "Overview",      icon: LayoutDashboard },
+      { id: "cases",      label: "Cases",         icon: Search },
+      { id: "scorecard",  label: "Scorecard",     icon: ListChecks },
+    ],
+    defaultSection: "overview",
+  },
 ];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Sidebar component
+// ─────────────────────────────────────────────────────────────────────────────
+
 function AppSidebar() {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const { theme, setTheme } = useTheme();
-  
-  const groupedModules = modules.reduce((acc, module) => {
-    if (!acc[module.group]) {
-      acc[module.group] = [];
-    }
-    acc[module.group].push(module);
-    return acc;
-  }, {} as Record<string, typeof modules>);
+
+  const currentPath = location.split("?")[0];
+  const currentSearch = typeof window !== "undefined" ? window.location.search : "";
+  const currentSection = new URLSearchParams(currentSearch).get("section");
+
+  // Track which modules are expanded; active module is always open
+  const [openMap, setOpenMap] = React.useState<Record<string, boolean>>(() => {
+    const m: Record<string, boolean> = {};
+    modules.forEach((mod) => { m[mod.path] = mod.path === currentPath; });
+    return m;
+  });
+
+  // Keep active module open when navigation changes
+  React.useEffect(() => {
+    setOpenMap((prev) => ({ ...prev, [currentPath]: true }));
+  }, [currentPath]);
+
+  const groupedModules = modules.reduce(
+    (acc, mod) => {
+      if (!acc[mod.group]) acc[mod.group] = [];
+      acc[mod.group].push(mod);
+      return acc;
+    },
+    {} as Record<string, ModuleDef[]>,
+  );
+
+  const navigateToSection = (mod: ModuleDef, sectionId: string) => {
+    navigate(`${mod.path}?section=${sectionId}`, { replace: false });
+  };
+
+  const toggleOpen = (path: string) => {
+    setOpenMap((prev) => ({ ...prev, [path]: !prev[path] }));
+  };
 
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="py-4">
         <div className="flex items-center gap-2 px-2">
-          <ShieldAlert className="h-6 w-6 text-primary" />
-          <div className="flex flex-col">
-            <span className="font-semibold text-sm tracking-tight leading-none group-data-[collapsible=icon]:hidden">EICIL</span>
-            <span className="text-[10px] text-muted-foreground uppercase tracking-widest group-data-[collapsible=icon]:hidden">Ministry of Education</span>
+          <ShieldAlert className="h-6 w-6 text-primary shrink-0" />
+          <div className="flex flex-col group-data-[collapsible=icon]:hidden">
+            <span className="font-semibold text-sm tracking-tight leading-none">EICIL</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Ministry of Education</span>
           </div>
         </div>
       </SidebarHeader>
+
       <SidebarContent>
         {Object.entries(groupedModules).map(([group, items]) => (
           <SidebarGroup key={group}>
-            <SidebarGroupLabel className="uppercase text-xs tracking-wider text-muted-foreground">{group}</SidebarGroupLabel>
+            <SidebarGroupLabel className="uppercase text-xs tracking-wider text-muted-foreground group-data-[collapsible=icon]:hidden">
+              {group}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {items.map((item) => (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton asChild isActive={location === item.path} tooltip={item.name}>
-                      <Link href={item.path}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.name}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {items.map((mod) => {
+                  const isActive = currentPath === mod.path;
+                  const hasSections = mod.sections && mod.sections.length > 0;
+
+                  if (!hasSections) {
+                    return (
+                      <SidebarMenuItem key={mod.path}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={isActive}
+                          tooltip={mod.name}
+                        >
+                          <Link href={mod.path}>
+                            <mod.icon className="h-4 w-4" />
+                            <span>{mod.name}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  }
+
+                  // Determine active section for this module
+                  const activeSection =
+                    isActive && currentSection
+                      ? currentSection
+                      : (mod.defaultSection ?? mod.sections![0].id);
+
+                  const isOpen = !!openMap[mod.path];
+
+                  return (
+                    <Collapsible
+                      key={mod.path}
+                      open={isOpen}
+                      onOpenChange={() => {
+                        if (!isActive) {
+                          navigate(`${mod.path}?section=${mod.defaultSection ?? mod.sections![0].id}`);
+                        } else {
+                          toggleOpen(mod.path);
+                        }
+                      }}
+                      className="group/collapsible"
+                    >
+                      <SidebarMenuItem>
+                        <CollapsibleTrigger asChild>
+                          <SidebarMenuButton
+                            isActive={isActive}
+                            tooltip={mod.name}
+                          >
+                            <mod.icon className="h-4 w-4 shrink-0" />
+                            <span className="flex-1 truncate">{mod.name}</span>
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden" />
+                          </SidebarMenuButton>
+                        </CollapsibleTrigger>
+
+                        <CollapsibleContent>
+                          <SidebarMenuSub className="group-data-[collapsible=icon]:hidden">
+                            {mod.sections!.map((sec) => {
+                              const isSecActive =
+                                isActive && activeSection === sec.id;
+                              return (
+                                <SidebarMenuSubItem key={sec.id}>
+                                  <SidebarMenuSubButton
+                                    isActive={isSecActive}
+                                    onClick={() => navigateToSection(mod, sec.id)}
+                                    className={cn(
+                                      "cursor-pointer gap-2",
+                                      isSecActive && "text-primary font-medium",
+                                    )}
+                                  >
+                                    <sec.icon
+                                      className={cn(
+                                        "h-3.5 w-3.5 shrink-0",
+                                        isSecActive
+                                          ? "text-primary"
+                                          : "text-muted-foreground",
+                                      )}
+                                    />
+                                    <span className="truncate">{sec.label}</span>
+                                  </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                              );
+                            })}
+                          </SidebarMenuSub>
+                        </CollapsibleContent>
+                      </SidebarMenuItem>
+                    </Collapsible>
+                  );
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
       </SidebarContent>
+
       <div className="mt-auto p-4 flex items-center justify-between group-data-[collapsible=icon]:justify-center border-t border-sidebar-border">
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           className="h-8 w-8 text-sidebar-foreground"
           data-testid="button-toggle-theme"
         >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {theme === "dark" ? (
+            <Sun className="h-4 w-4" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
           <span className="sr-only">Toggle theme</span>
         </Button>
       </div>
     </Sidebar>
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layout shell
+// ─────────────────────────────────────────────────────────────────────────────
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -129,9 +439,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-            <div className="max-w-7xl mx-auto w-full">
-              {children}
-            </div>
+            <div className="max-w-7xl mx-auto w-full">{children}</div>
           </main>
         </div>
       </div>

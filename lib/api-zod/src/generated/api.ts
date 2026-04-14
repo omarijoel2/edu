@@ -476,11 +476,19 @@ export const GetEarlyWarningsResponseItem = zod.object({
   id: zod.string(),
   schoolName: zod.string(),
   county: zod.string(),
+  subcounty: zod.string().optional(),
+  nemisCode: zod.string().optional(),
   warningType: zod.string(),
   riskScore: zod.number(),
   affectedLearners: zod.number(),
   recommendedAction: zod.string(),
   flaggedDate: zod.string(),
+  status: zod.enum(["unacknowledged", "acknowledged"]),
+  acknowledgedBy: zod.string().optional(),
+  acknowledgedAt: zod.string().optional(),
+  actionTaken: zod.string().optional(),
+  interventionType: zod.string().optional(),
+  notes: zod.string().optional(),
 });
 export const GetEarlyWarningsResponse = zod.array(GetEarlyWarningsResponseItem);
 
@@ -596,11 +604,19 @@ export const AcknowledgeEarlyWarningResponse = zod.object({
   id: zod.string(),
   schoolName: zod.string(),
   county: zod.string(),
+  subcounty: zod.string().optional(),
+  nemisCode: zod.string().optional(),
   warningType: zod.string(),
   riskScore: zod.number(),
   affectedLearners: zod.number(),
   recommendedAction: zod.string(),
   flaggedDate: zod.string(),
+  status: zod.enum(["unacknowledged", "acknowledged"]),
+  acknowledgedBy: zod.string().optional(),
+  acknowledgedAt: zod.string().optional(),
+  actionTaken: zod.string().optional(),
+  interventionType: zod.string().optional(),
+  notes: zod.string().optional(),
 });
 
 /**
