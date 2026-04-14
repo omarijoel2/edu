@@ -34,41 +34,6 @@ export default function Skills() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {loadingStats ? (
-          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-        ) : stats && (
-          <>
-            <Card className="border-l-4 border-l-primary/50">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Briefcase className="h-3 w-3" />Sectors Analyzed</div>
-                <div className="text-2xl font-bold">{stats.sectorsAnalyzed}</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-primary">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Briefcase className="h-3 w-3 text-primary" />National Alignment</div>
-                <div className="text-2xl font-bold text-primary">{stats.nationalAlignmentIndex}/100</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-amber-500">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-amber-500" />Critical Shortages</div>
-                <div className="text-2xl font-bold text-amber-500">{stats.criticalShortages}</div>
-                <div className="text-xs text-muted-foreground mt-1">Under-producing disciplines</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-destructive" />Critical Oversupply</div>
-                <div className="text-2xl font-bold text-destructive">{stats.criticalOversupply}</div>
-                <div className="text-xs text-muted-foreground mt-1">Over-producing disciplines</div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </div>
-
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

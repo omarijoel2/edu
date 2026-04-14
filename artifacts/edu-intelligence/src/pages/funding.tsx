@@ -118,42 +118,7 @@ export default function Funding() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {loadingStats ? (
-          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-        ) : stats && (
-          <>
-            <Card className="border-l-4 border-l-primary/50">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Wallet className="h-3 w-3 text-primary" />Total Disbursed</div>
-                <div className="text-xl font-bold">{formatCurrency(stats.totalDisbursed)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Budget: {formatCurrency(stats.totalBudget)}</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><TrendingUp className="h-3 w-3 text-destructive" />Total Variance</div>
-                <div className="text-xl font-bold text-destructive">{formatCurrency(stats.totalVariance)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Avg: {stats.avgVariancePercent}%</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-amber-500">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><TrendingDown className="h-3 w-3 text-amber-500" />Overfunded</div>
-                <div className="text-2xl font-bold">{formatNumber(stats.overfundedInstitutions)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Institutions</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><DollarSign className="h-3 w-3 text-destructive" />Est. Leakage</div>
-                <div className="text-xl font-bold text-destructive">{formatCurrency(stats.estimatedLeakage)}</div>
-                <div className="text-xs text-muted-foreground mt-1">System-wide</div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </div>
+
 
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">

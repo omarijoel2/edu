@@ -62,42 +62,7 @@ export default function GhostDetection() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {loadingStats ? (
-          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-        ) : stats && (
-          <>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Ghost className="h-3 w-3 text-destructive" />Flagged Schools</div>
-                <div className="text-2xl font-bold">{formatNumber(stats.flaggedSchools)}</div>
-                <div className="text-xs text-destructive/80 mt-1 font-mono">{formatNumber(stats.highRiskSchools)} high risk</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Banknote className="h-3 w-3 text-destructive" />Financial Exposure</div>
-                <div className="text-xl font-bold text-destructive">{formatCurrency(stats.totalFinancialExposure)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Est. annual leakage</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-amber-500">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertCircle className="h-3 w-3 text-amber-500" />Suspected Learners</div>
-                <div className="text-2xl font-bold">{formatNumber(stats.suspectedGhostLearners)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Flagged for verification</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-primary/50">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Search className="h-3 w-3 text-primary" />Active Investigations</div>
-                <div className="text-2xl font-bold">{formatNumber(stats.casesUnderInvestigation)}</div>
-                <div className="text-xs text-emerald-500 mt-1 font-mono">{formatNumber(stats.resolvedCases)} resolved</div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </div>
+
 
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">

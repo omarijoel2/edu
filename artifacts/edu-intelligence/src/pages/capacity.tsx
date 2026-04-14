@@ -125,43 +125,6 @@ export default function Capacity() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {loadingStats ? (
-          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-        ) : stats && (
-          <>
-            <Card className="border-l-4 border-l-primary/50">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Building2 className="h-3 w-3" />Total Institutions</div>
-                <div className="text-2xl font-bold">{formatNumber(stats.totalInstitutions)}</div>
-                <div className="text-xs text-muted-foreground mt-1">{stats.avgUtilizationRate}% avg utilization</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-destructive" />Overcrowded</div>
-                <div className="text-2xl font-bold text-destructive">{formatNumber(stats.overcrowded)}</div>
-                <div className="text-xs text-destructive/80 mt-1 font-mono">{formatNumber(stats.learnersOverCapacity)} learners over cap</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-emerald-500">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><CheckCircle className="h-3 w-3 text-emerald-500" />Optimal</div>
-                <div className="text-2xl font-bold text-emerald-500">{formatNumber(stats.optimal)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Institutions</div>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-amber-500">
-              <CardContent className="pt-4 pb-3">
-                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Users className="h-3 w-3 text-amber-500" />Underutilized</div>
-                <div className="text-2xl font-bold text-amber-500">{formatNumber(stats.underutilized)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Institutions</div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </div>
-
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

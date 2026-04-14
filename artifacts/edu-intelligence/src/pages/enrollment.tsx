@@ -807,19 +807,6 @@ export default function Enrollment() {
         </div>
       </div>
 
-      {/* KPI Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
-        {loadingStats ? Array(7).fill(0).map((_, i) => <Skeleton key={i} className="h-24" />) : stats && (<>
-          <StatCard icon={<AlertCircle className="h-3.5 w-3.5 text-red-400" />}   label="Anomalies"    value={stats.totalAnomalies}           sub={`${stats.highRisk} High Risk`}           accent="border-l-red-500" />
-          <StatCard icon={<Users className="h-3.5 w-3.5 text-amber-400" />}       label="Duplicates"   value={stats.duplicateRecords}          sub="Pending resolution"                      accent="border-l-amber-500" />
-          <StatCard icon={<GitMerge className="h-3.5 w-3.5 text-cyan-400" />}     label="Cross-System" value={stats.crossSystemFlags}          sub="Flags raised"                            accent="border-l-cyan-500" />
-          <StatCard icon={<BookOpen className="h-3.5 w-3.5 text-orange-400" />}   label="Cohort"       value={stats.cohortIssues}              sub="Transitions flagged"                     accent="border-l-orange-500" />
-          <StatCard icon={<ShieldAlert className="h-3.5 w-3.5 text-primary" />}   label="Integrity"    value={stats.avgIntegrityScore.toFixed(1)} sub="National avg /100"                    accent="border-l-primary" />
-          <StatCard icon={<Percent className="h-3.5 w-3.5 text-emerald-400" />}   label="Validated"    value={`${(stats.schoolsValidated/1000).toFixed(1)}k`} sub="Schools checked"          accent="border-l-emerald-500" />
-          <StatCard icon={<Zap className="h-3.5 w-3.5 text-violet-400" />}        label="Rules"        value={stats.rulesActive}               sub="Active rules"                            accent="border-l-violet-500" />
-        </>)}
-      </div>
-
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
 
         {/* ─── ANOMALIES ─── */}

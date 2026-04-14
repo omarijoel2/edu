@@ -389,20 +389,6 @@ export default function Attrition() {
         </div>
       </div>
 
-      {/* KPI Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
-        {loadingStats ? Array(8).fill(0).map((_, i) => <Skeleton key={i} className="h-24" />) : stats && (<>
-          <StatCard icon={<Activity className="h-3.5 w-3.5 text-emerald-400" />}  label="Retention"    value={`${stats.nationalRetentionRate}%`}   sub="National avg"              accent="border-l-emerald-500" trend="up" />
-          <StatCard icon={<TrendingDown className="h-3.5 w-3.5 text-red-400" />}  label="Dropout Rate" value={`${stats.nationalDropoutRate}%`}    sub="National avg"              accent="border-l-red-500"     trend="down" />
-          <StatCard icon={<Users className="h-3.5 w-3.5 text-orange-400" />}      label="At Risk"      value={`${(stats.atRiskLearners/1000).toFixed(0)}k`} sub="Learners at risk"  accent="border-l-orange-500" />
-          <StatCard icon={<School className="h-3.5 w-3.5 text-amber-400" />}      label="Flagged"      value={stats.schoolsFlagged}              sub="Schools flagged"            accent="border-l-amber-500" />
-          <StatCard icon={<ArrowRight className="h-3.5 w-3.5 text-blue-400" />}   label="P→JSS"        value={`${stats.primaryToJssRate}%`}       sub="Transition rate"           accent="border-l-blue-400" />
-          <StatCard icon={<ArrowRight className="h-3.5 w-3.5 text-violet-400" />} label="JSS→Sec"      value={`${stats.jssToSecondaryRate}%`}     sub="Transition rate"           accent="border-l-violet-500" />
-          <StatCard icon={<GraduationCap className="h-3.5 w-3.5 text-cyan-400" />}label="Sec→Tert"     value={`${stats.secondaryToTertiaryRate}%`} sub="Transition rate"          accent="border-l-cyan-500" />
-          <StatCard icon={<Heart className="h-3.5 w-3.5 text-pink-400" />}        label="GPI"          value={stats.genderParityIndex.toFixed(2)} sub="Gender parity index"       accent="border-l-pink-500" />
-        </>)}
-      </div>
-
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
 
         {/* ─── OVERVIEW ─── */}
