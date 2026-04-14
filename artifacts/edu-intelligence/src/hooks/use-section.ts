@@ -1,9 +1,9 @@
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 
 export function useSection(defaultSection: string): [string, (s: string) => void] {
   const [location, navigate] = useLocation();
+  const search = useSearch();
 
-  const search = typeof window !== "undefined" ? window.location.search : "";
   const params = new URLSearchParams(search);
   const section = params.get("section") ?? defaultSection;
 
