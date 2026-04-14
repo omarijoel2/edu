@@ -40,8 +40,8 @@ A production-grade Education Intelligence platform for Kenya's Ministry of Educa
 | 04 | `/ghost` | 🔲 Stub | Ghost School & Learner Detection |
 | 05 | `/funding` | 🔲 Stub | Capitation & Funding Alignment |
 | 06 | `/reconciliation` | 🔲 Stub | Cross-System Reconciliation Engine |
-| 07 | `/placement` | 🔲 Stub | University Placement & Capacity Intelligence |
-| 08 | `/skills` | 🔲 Stub | Skills Demand & Workforce Alignment |
+| 07 | `/placement` | ✅ Complete | University Placement & Capacity Intelligence — 9 sections incl. multi-cycle trends, county equity, demand heatmap |
+| 08 | `/skills` | ✅ Complete | Skills Demand & Workforce Alignment — 9 sections: overview, gap, alignment, labour signals, output mapping, regional, forecast, scenarios, advisory |
 | 09 | `/equity` | 🔲 Stub | Equity & Geographic Intelligence |
 | 10 | `/executive` | 🔲 Stub | Executive Decision Support & Briefing |
 | 11 | `/audit` | 🔲 Stub | Audit, Compliance & Investigation |

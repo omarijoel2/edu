@@ -1,75 +1,123 @@
 import React from "react";
-import {
-  useGetSkillsGapAnalysis,
-  useGetSkillsAlignmentIndex,
-  useGetSkillsStats,
-  getGetSkillsGapAnalysisQueryKey,
-  getGetSkillsAlignmentIndexQueryKey,
-  getGetSkillsStatsQueryKey,
-} from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, AlertTriangle, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import {
+  Briefcase, AlertTriangle, ArrowUpRight, ArrowDownRight, TrendingUp, TrendingDown,
+  Activity, BookMarked, MapPinned, FlaskConical, ScrollText, Navigation, BrainCircuit,
+  BarChart4, CheckCircle, Clock, Globe, MapPin, RefreshCw, Zap, Target,
+} from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
+
+const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
 export default function Skills() {
   const [section, setSection] = useSection("overview");
 
-  const { data: stats, isLoading: loadingStats } = useGetSkillsStats({ query: { queryKey: getGetSkillsStatsQueryKey() } });
-  const { data: gaps, isLoading: loadingGaps } = useGetSkillsGapAnalysis({ query: { queryKey: getGetSkillsGapAnalysisQueryKey() } });
-  const { data: alignment, isLoading: loadingAlignment } = useGetSkillsAlignmentIndex({ query: { queryKey: getGetSkillsAlignmentIndexQueryKey() } });
+  const { data: stats,         isLoading: loadingStats }    = useQuery<any>({ queryKey: ["skills-stats"],         queryFn: () => fetch(`${BASE}/api/skills/stats`).then(r => r.json()) });
+  const { data: gaps,          isLoading: loadingGaps }     = useQuery<any[]>({ queryKey: ["skills-gap"],          queryFn: () => fetch(`${BASE}/api/skills/gap-analysis`).then(r => r.json()) });
+  const { data: alignment,     isLoading: loadingAlign }    = useQuery<any[]>({ queryKey: ["skills-alignment"],    queryFn: () => fetch(`${BASE}/api/skills/alignment-index`).then(r => r.json()) });
+  const { data: labourSignals, isLoading: loadingSignals }  = useQuery<any>({ queryKey: ["skills-labour-signals"], queryFn: () => fetch(`${BASE}/api/skills/labour-signals`).then(r => r.json()) });
+  const { data: outputMap,     isLoading: loadingOutput }   = useQuery<any[]>({ queryKey: ["skills-output-map"],   queryFn: () => fetch(`${BASE}/api/skills/output-mapping`).then(r => r.json()) });
+  const { data: regional,      isLoading: loadingRegional } = useQuery<any[]>({ queryKey: ["skills-regional"],     queryFn: () => fetch(`${BASE}/api/skills/regional`).then(r => r.json()) });
+  const { data: forecast,      isLoading: loadingForecast } = useQuery<any>({ queryKey: ["skills-forecast"],       queryFn: () => fetch(`${BASE}/api/skills/forecast`).then(r => r.json()) });
+  const { data: scenarios,     isLoading: loadingScenarios} = useQuery<any[]>({ queryKey: ["skills-scenarios"],    queryFn: () => fetch(`${BASE}/api/skills/scenarios`).then(r => r.json()) });
+  const { data: advisory,      isLoading: loadingAdvisory } = useQuery<any[]>({ queryKey: ["skills-advisory"],     queryFn: () => fetch(`${BASE}/api/skills/advisory`).then(r => r.json()) });
 
   const sectionMeta: Record<string, { title: string; description: string }> = {
-    "overview":  { title: "Skills Overview",     description: "National education output vs labour market demand alignment summary across all sectors." },
-    "gap":       { title: "Gap Analysis",        description: "Discipline-level skill shortage and oversupply analysis mapped to Kenya's economic sectors." },
-    "alignment": { title: "Alignment Index",     description: "Sector-by-sector curriculum alignment scores and graduate absorption rates." },
+    "overview":       { title: "Skills Overview",                description: "National education output vs labour market demand — alignment index summary, critical shortages, oversupply alerts, and sector-level intelligence across Kenya's 14 tracked sectors." },
+    "gap":            { title: "Gap Analysis",                   description: "Discipline-level supply vs demand gap analysis — annual graduate output against market demand signals from KNBS, KIPPRA, and sector skills councils." },
+    "alignment":      { title: "Alignment Index",                description: "Sector-by-sector Skills Alignment Index (0–100) — RAG classification (Aligned / Moderate Mismatch / Severe Mismatch), trend direction, and key imbalances." },
+    "labour-signals": { title: "Labour Market Signal Ingestion", description: "Live labour market demand signals ingested from KNBS, KIPPRA, Sector Skills Councils, Vision 2030 Roadmaps, and job market proxies — source reliability and signal coverage by sector." },
+    "output-mapping": { title: "Education Output Mapping",       description: "Programme-to-occupation taxonomy — mapping Kenya's university and TVET programmes to standardised discipline codes, occupation groups, and demand indices via KSF v2.1." },
+    "regional":       { title: "Regional Mismatch Analysis",     description: "County and regional breakdown of graduate supply vs employer demand — absorption rates, ASAL access gaps, top shortages and oversupply by region." },
+    "forecast":       { title: "Trend & Forecasting Engine",     description: "5-year forward projection of national enrollment, graduation, and employment by sector — demand signal extrapolation, gap trajectory, and model confidence bands." },
+    "scenarios":      { title: "Policy Scenario Modelling",      description: "Simulation workspace — model the impact of capacity adjustments, programme caps, incentive packages, and funding shifts on national skills supply-demand gaps." },
+    "advisory":       { title: "Advisory Outputs",               description: "Prioritised policy recommendations generated by the alignment engine — capacity investments, curriculum reforms, and equity interventions with budget estimates and confidence ratings." },
   };
-  const currentMeta = sectionMeta[section] ?? { title: "Skills & Workforce", description: "Education output vs labor market demand alignment, skills gap analysis, and sector index." };
+  const currentMeta = sectionMeta[section] ?? sectionMeta["overview"];
+
+  const urgencyColor = (u: string) =>
+    u === "critical" ? "text-destructive" : u === "high" ? "text-amber-400" : u === "oversupply" ? "text-rose-400" : "text-emerald-400";
+  const urgencyBg = (u: string) =>
+    u === "critical" ? "bg-destructive/15 border-destructive/30 text-destructive" :
+    u === "high" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+    u === "oversupply" ? "bg-rose-500/15 border-rose-500/30 text-rose-400" :
+    "bg-emerald-500/15 border-emerald-500/30 text-emerald-400";
+  const gapColor = (gap: number) => gap < 0 ? "text-amber-400" : "text-destructive";
+  const alignColor = (score: number) => score >= 70 ? "text-emerald-400" : score >= 50 ? "text-amber-400" : "text-destructive";
+  const alignBg = (status: string) =>
+    status === "aligned" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+    status === "moderate_mismatch" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+    "bg-destructive/15 border-destructive/30 text-destructive";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">SKILLS & WORKFORCE · MODULE 08</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">SKILLS DEMAND & WORKFORCE ALIGNMENT · MODULE 08</p>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
-          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
+          <p className="text-muted-foreground mt-1 max-w-3xl">{currentMeta.description}</p>
         </div>
       </div>
 
       {section === "overview" && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {loadingStats ? (
-            Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-          ) : stats && (
-            <>
-              <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Briefcase className="h-3 w-3" />Sectors Analyzed</div><div className="text-2xl font-bold">{stats.sectorsAnalyzed}</div></CardContent></Card>
-              <Card className="border-l-4 border-l-primary"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Briefcase className="h-3 w-3 text-primary" />National Alignment</div><div className="text-2xl font-bold text-primary">{stats.nationalAlignmentIndex}/100</div></CardContent></Card>
-              <Card className="border-l-4 border-l-amber-500"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-amber-500" />Critical Shortages</div><div className="text-2xl font-bold text-amber-500">{stats.criticalShortages}</div><div className="text-xs text-muted-foreground mt-1">Under-producing disciplines</div></CardContent></Card>
-              <Card className="border-l-4 border-l-destructive"><CardContent className="pt-4 pb-3"><div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-destructive" />Critical Oversupply</div><div className="text-2xl font-bold text-destructive">{stats.criticalOversupply}</div><div className="text-xs text-muted-foreground mt-1">Over-producing disciplines</div></CardContent></Card>
-            </>
-          )}
+          {loadingStats ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />) : stats && (<>
+            <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3">
+              <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Briefcase className="h-3 w-3" />Sectors Analyzed</div>
+              <div className="text-2xl font-bold">{stats.sectorsAnalyzed}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">{stats.totalDisciplinesTracked} disciplines tracked</div>
+            </CardContent></Card>
+            <Card className="border-l-4 border-l-primary"><CardContent className="pt-4 pb-3">
+              <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Navigation className="h-3 w-3 text-primary" />National Alignment</div>
+              <div className="text-2xl font-bold text-primary">{stats.nationalAlignmentIndex}/100</div>
+              <div className="text-xs text-muted-foreground mt-0.5">Moderate mismatch</div>
+            </CardContent></Card>
+            <Card className="border-l-4 border-l-amber-500"><CardContent className="pt-4 pb-3">
+              <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-amber-500" />Critical Shortages</div>
+              <div className="text-2xl font-bold text-amber-500">{stats.criticalShortages}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">Under-producing disciplines</div>
+            </CardContent></Card>
+            <Card className="border-l-4 border-l-destructive"><CardContent className="pt-4 pb-3">
+              <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-destructive" />Critical Oversupply</div>
+              <div className="text-2xl font-bold text-destructive">{stats.criticalOversupply}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">Over-producing disciplines</div>
+            </CardContent></Card>
+          </>)}
         </div>
       )}
 
       <Tabs value={section} onValueChange={setSection} className="space-y-4">
+
+        {/* ─── OVERVIEW ─── */}
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2 text-amber-500"><AlertTriangle className="h-4 w-4" />Critical Skill Shortages</CardTitle></CardHeader>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2 text-amber-500"><AlertTriangle className="h-4 w-4" />Critical Skill Shortages</CardTitle>
+                <CardDescription className="text-xs">Disciplines with widest supply-demand gap — production capacity vs market demand</CardDescription>
+              </CardHeader>
               <CardContent className="px-0">
                 <Table>
-                  <TableHeader><TableRow><TableHead className="pl-6">Discipline</TableHead><TableHead>Sector</TableHead><TableHead className="pr-6 text-right">Gap</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Discipline</TableHead>
+                    <TableHead>Sector</TableHead>
+                    <TableHead className="text-right">Graduates/yr</TableHead>
+                    <TableHead className="text-right pr-6">Deficit</TableHead>
+                  </TableRow></TableHeader>
                   <TableBody>
-                    {(gaps || []).filter(g => g.gapType === "shortage").map(g => (
+                    {(gaps ?? []).filter(g => g.gapType === "shortage").sort((a, b) => b.gapCount - a.gapCount).slice(0, 7).map(g => (
                       <TableRow key={g.id}>
-                        <TableCell className="pl-6 font-medium text-sm">{g.discipline}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground uppercase">{g.sector}</TableCell>
-                        <TableCell className="pr-6 text-right font-mono text-xs text-amber-500">{formatNumber(g.gapCount)}</TableCell>
+                        <TableCell className="pl-6 font-medium text-xs">{g.discipline}</TableCell>
+                        <TableCell className="text-[10px] text-muted-foreground uppercase tracking-wide">{g.sector}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(g.annualGraduates)}</TableCell>
+                        <TableCell className="pr-6 text-right font-mono text-xs font-bold text-amber-400">-{formatNumber(g.gapCount)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -77,16 +125,25 @@ export default function Skills() {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" />Critical Oversupply Sectors</CardTitle></CardHeader>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" />Critical Oversupply Sectors</CardTitle>
+                <CardDescription className="text-xs">Disciplines producing significantly more graduates than market absorption capacity</CardDescription>
+              </CardHeader>
               <CardContent className="px-0">
                 <Table>
-                  <TableHeader><TableRow><TableHead className="pl-6">Discipline</TableHead><TableHead>Sector</TableHead><TableHead className="pr-6 text-right">Surplus</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Discipline</TableHead>
+                    <TableHead>Sector</TableHead>
+                    <TableHead className="text-right">Graduates/yr</TableHead>
+                    <TableHead className="text-right pr-6">Surplus</TableHead>
+                  </TableRow></TableHeader>
                   <TableBody>
-                    {(gaps || []).filter(g => g.gapType === "oversupply").map(g => (
+                    {(gaps ?? []).filter(g => g.gapType === "oversupply").sort((a, b) => a.gapCount - b.gapCount).map(g => (
                       <TableRow key={g.id}>
-                        <TableCell className="pl-6 font-medium text-sm">{g.discipline}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground uppercase">{g.sector}</TableCell>
-                        <TableCell className="pr-6 text-right font-mono text-xs text-destructive">{formatNumber(g.gapCount)}</TableCell>
+                        <TableCell className="pl-6 font-medium text-xs">{g.discipline}</TableCell>
+                        <TableCell className="text-[10px] text-muted-foreground uppercase tracking-wide">{g.sector}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(g.annualGraduates)}</TableCell>
+                        <TableCell className="pr-6 text-right font-mono text-xs font-bold text-destructive">+{formatNumber(Math.abs(g.gapCount))}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -94,44 +151,170 @@ export default function Skills() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Alignment Index Snapshot */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Navigation className="h-4 w-4 text-primary" />Skills Alignment Index — Sector Snapshot</CardTitle>
+              <CardDescription className="text-xs">Composite score (0–100): Aligned ≥70 · Moderate 50–69 · Severe &lt;50</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {(alignment ?? []).sort((a, b) => a.alignmentScore - b.alignmentScore).map(item => (
+                <div key={item.id}>
+                  <div className="flex items-center justify-between mb-0.5">
+                    <span className="text-xs font-medium">{item.sector}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {item.trend === "improving" ? <TrendingUp className="h-3 w-3 text-emerald-400" /> :
+                       item.trend === "worsening" ? <TrendingDown className="h-3 w-3 text-destructive" /> :
+                       <span className="text-[9px] text-muted-foreground">stable</span>}
+                      <span className={`font-mono text-xs font-bold ${alignColor(item.alignmentScore)}`}>{item.alignmentScore}</span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full ${item.alignmentScore >= 70 ? "bg-emerald-500" : item.alignmentScore >= 50 ? "bg-amber-500" : "bg-destructive"}`}
+                      style={{ width: `${item.alignmentScore}%` }} />
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </TabsContent>
 
+        {/* ─── GAP ANALYSIS ─── */}
         <TabsContent value="gap" className="space-y-4">
           <div className="flex items-center gap-3 mb-2">
-            <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{gaps?.length || 0} Disciplines</Badge>
-            <span className="text-xs text-muted-foreground">Supply vs demand by discipline — detailed gap analysis</span>
+            <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{(gaps ?? []).length} Disciplines</Badge>
+            <Badge className="text-xs bg-amber-500/15 border-amber-500/30 text-amber-400">{(gaps ?? []).filter(g => g.gapType === "shortage").length} Shortages</Badge>
+            <Badge className="text-xs bg-destructive/15 border-destructive/30 text-destructive">{(gaps ?? []).filter(g => g.gapType === "oversupply").length} Oversupply</Badge>
           </div>
+
+          {/* Visual gap bars */}
           <Card>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Sector / Discipline</TableHead>
-                    <TableHead className="text-right">Annual Graduates</TableHead>
-                    <TableHead className="text-right">Market Demand</TableHead>
-                    <TableHead className="text-right">Gap</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingGaps ? (
-                    Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={5}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
-                  ) : gaps?.map((gap) => (
-                    <TableRow key={gap.id}>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-medium text-sm">{gap.discipline}</span>
-                          <span className="text-xs text-muted-foreground uppercase tracking-wider">{gap.sector}</span>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><BarChart4 className="h-4 w-4 text-primary" />Supply vs Demand — Visual Gap Matrix</CardTitle>
+              <CardDescription className="text-xs">Annual graduate output vs market demand. Red bar = undersupply; rose bar = oversupply</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {(gaps ?? []).sort((a, b) => b.gapCount - a.gapCount).map(g => {
+                const isShortage = g.gapType === "shortage";
+                const maxVal = Math.max(g.annualGraduates, g.marketDemand);
+                const supplyPct = (g.annualGraduates / maxVal) * 100;
+                const demandPct = (g.marketDemand / maxVal) * 100;
+                return (
+                  <div key={g.id}>
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <div>
+                        <span className="font-medium">{g.discipline}</span>
+                        <span className="text-[10px] text-muted-foreground ml-2 uppercase tracking-wide">{g.sector}</span>
+                      </div>
+                      <span className={`font-mono font-bold ${isShortage ? "text-amber-400" : "text-destructive"}`}>
+                        {isShortage ? "-" : "+"}{formatNumber(Math.abs(g.gapCount))}
+                      </span>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 text-[9px] text-muted-foreground text-right">Supply</div>
+                        <div className="flex-1 h-2.5 bg-muted/20 rounded-full overflow-hidden">
+                          <div className="h-full bg-primary/60 rounded-full" style={{ width: `${supplyPct}%` }} />
                         </div>
+                        <div className="w-12 text-[9px] font-mono text-right text-muted-foreground">{formatNumber(g.annualGraduates)}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 text-[9px] text-muted-foreground text-right">Demand</div>
+                        <div className="flex-1 h-2.5 bg-muted/20 rounded-full overflow-hidden">
+                          <div className={`h-full rounded-full ${isShortage ? "bg-amber-500/70" : "bg-destructive/60"}`} style={{ width: `${demandPct}%` }} />
+                        </div>
+                        <div className="w-12 text-[9px] font-mono text-right text-muted-foreground">{formatNumber(g.marketDemand)}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          {/* Detailed table */}
+          <Card>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Sector / Discipline</TableHead>
+                  <TableHead className="text-right">Annual Graduates</TableHead>
+                  <TableHead className="text-right">Market Demand</TableHead>
+                  <TableHead className="text-right">Gap</TableHead>
+                  <TableHead className="text-right">Demand ×</TableHead>
+                  <TableHead className="pr-6">Status</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {loadingGaps ? Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={6}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
+                    : (gaps ?? []).sort((a, b) => b.gapCount - a.gapCount).map(gap => (
+                    <TableRow key={gap.id}>
+                      <TableCell className="pl-6">
+                        <div className="font-medium text-xs">{gap.discipline}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{gap.sector}</div>
                       </TableCell>
-                      <TableCell className="text-right font-mono">{formatNumber(gap.annualGraduates)}</TableCell>
-                      <TableCell className="text-right font-mono">{formatNumber(gap.marketDemand)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(gap.annualGraduates)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(gap.marketDemand)}</TableCell>
                       <TableCell className="text-right">
-                        <span className={`font-mono text-sm font-medium ${gap.gapType === "shortage" ? "text-amber-500" : gap.gapType === "oversupply" ? "text-destructive" : "text-emerald-500"}`}>
+                        <span className={`font-mono text-xs font-bold ${gap.gapType === "shortage" ? "text-amber-400" : gap.gapType === "oversupply" ? "text-destructive" : "text-emerald-400"}`}>
                           {gap.gapType === "shortage" ? "-" : "+"}{formatNumber(Math.abs(gap.gapCount))}
                         </span>
                       </TableCell>
-                      <TableCell><StatusBadge status={gap.gapType === "shortage" ? "amber" : gap.gapType === "oversupply" ? "red" : "green"} label={gap.gapType} /></TableCell>
+                      <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                        {(gap.marketDemand / gap.annualGraduates).toFixed(1)}×
+                      </TableCell>
+                      <TableCell className="pr-6"><StatusBadge status={gap.gapType === "shortage" ? "amber" : gap.gapType === "oversupply" ? "red" : "green"} label={gap.gapType} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ─── ALIGNMENT INDEX ─── */}
+        <TabsContent value="alignment" className="space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{(alignment ?? []).length} Sectors</Badge>
+            <span className="text-xs text-muted-foreground">Sector-level alignment scores — national Skills Alignment Index (SAI)</span>
+          </div>
+          <Card>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Sector</TableHead>
+                  <TableHead>SAI Score</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Trend</TableHead>
+                  <TableHead>Shortages</TableHead>
+                  <TableHead className="pr-6">Oversupply</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {loadingAlign ? Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={6}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
+                    : (alignment ?? []).sort((a, b) => a.alignmentScore - b.alignmentScore).map(item => (
+                    <TableRow key={item.id}>
+                      <TableCell className="pl-6 font-medium text-xs">{item.sector}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full ${item.alignmentScore >= 70 ? "bg-emerald-500" : item.alignmentScore >= 50 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${item.alignmentScore}%` }} />
+                          </div>
+                          <span className={`font-mono text-xs font-bold ${alignColor(item.alignmentScore)}`}>{item.alignmentScore}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${alignBg(item.alignmentStatus)}`}>
+                          {item.alignmentStatus.replace("_", " ")}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {item.trend === "improving" ? <div className="flex items-center gap-1 text-emerald-400 text-xs"><TrendingUp className="h-3 w-3" />improving</div>
+                          : item.trend === "worsening" ? <div className="flex items-center gap-1 text-destructive text-xs"><TrendingDown className="h-3 w-3" />worsening</div>
+                          : <span className="text-muted-foreground text-xs">stable</span>}
+                      </TableCell>
+                      <TableCell className="text-xs text-amber-400">{item.keyShortages.join(", ") || "—"}</TableCell>
+                      <TableCell className="pr-6 text-xs text-destructive/80">{item.keyOversupply.join(", ") || "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -140,54 +323,489 @@ export default function Skills() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="alignment" className="space-y-4">
-          <div className="flex items-center gap-3 mb-2">
-            <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{alignment?.length || 0} Sectors</Badge>
-            <span className="text-xs text-muted-foreground">Sector-level alignment scores and key imbalances</span>
-          </div>
-          <Card>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Sector</TableHead>
-                    <TableHead>Alignment Score</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Trend</TableHead>
-                    <TableHead>Key Imbalances</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingAlignment ? (
-                    Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={5}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
-                  ) : alignment?.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.sector}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="w-20 h-1.5 bg-secondary rounded-full overflow-hidden">
-                            <div className={`h-full ${item.alignmentScore > 75 ? "bg-emerald-500" : item.alignmentScore > 50 ? "bg-amber-500" : "bg-destructive"}`} style={{ width: `${item.alignmentScore}%` }} />
-                          </div>
-                          <span className="font-mono text-sm">{item.alignmentScore}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell><StatusBadge status={item.alignmentStatus === "severe_mismatch" ? "red" : item.alignmentStatus === "moderate_mismatch" ? "amber" : "green"} label={item.alignmentStatus.replace("_", " ")} /></TableCell>
-                      <TableCell>
-                        {item.trend === "improving" ? <ArrowUpRight className="h-4 w-4 text-emerald-500" /> : item.trend === "worsening" ? <ArrowDownRight className="h-4 w-4 text-destructive" /> : <span className="text-muted-foreground text-xs">stable</span>}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-                          {item.keyShortages.length > 0 && <span>Need: <span className="text-amber-500">{item.keyShortages.join(", ")}</span></span>}
-                          {item.keyOversupply.length > 0 && <span>Surplus: <span className="text-destructive">{item.keyOversupply.join(", ")}</span></span>}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+        {/* ─── LABOUR SIGNALS ─── */}
+        <TabsContent value="labour-signals" className="space-y-4">
+          {loadingSignals ? <Skeleton className="h-64 w-full" /> : labourSignals && (<>
+
+            {/* Signal sources */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(labourSignals.sources ?? []).map((src: any) => (
+                <Card key={src.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-xs font-semibold leading-tight">{src.name}</CardTitle>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                          src.type === "hard_data" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                          src.type === "industry_signal" ? "bg-primary/15 border-primary/30 text-primary" :
+                          src.type === "policy_document" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+                          "bg-muted/30 border-muted text-muted-foreground"
+                        }`}>{src.type.replace("_", " ")}</span>
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${src.status === "active" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" : "bg-amber-500/15 border-amber-500/30 text-amber-400"}`}>{src.status}</span>
+                      </div>
+                    </div>
+                    <CardDescription className="text-[10px]">{src.agency}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <div className="flex items-center gap-4 text-xs">
+                      <div><span className="text-muted-foreground">Frequency:</span> <span className="font-medium">{src.frequency}</span></div>
+                      <div><span className="text-muted-foreground">Updated:</span> <span className="font-mono">{src.lastUpdated}</span></div>
+                      <div><span className="text-muted-foreground">Reliability:</span> <span className={`font-mono font-bold ${src.reliability >= 85 ? "text-emerald-400" : src.reliability >= 70 ? "text-amber-400" : "text-destructive"}`}>{src.reliability}%</span></div>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {(src.signalTypes ?? []).map((st: string) => (
+                        <span key={st} className="text-[9px] bg-muted/30 border border-muted/50 px-1.5 py-0.5 rounded text-muted-foreground">{st}</span>
+                      ))}
+                    </div>
+                    <div className="h-1.5 bg-muted/20 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${src.reliability >= 85 ? "bg-emerald-500" : src.reliability >= 70 ? "bg-amber-500" : "bg-destructive"}`} style={{ width: `${src.reliability}%` }} />
+                    </div>
+                    {src.note && <p className="text-[9px] text-amber-400/80 italic">{src.note}</p>}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
-          </Card>
+
+            {/* Demand by occupation group */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><Target className="h-4 w-4 text-primary" />Demand Signal by Occupation Group — Current vs Projected</CardTitle>
+                <CardDescription className="text-xs">Current vacancies and projected growth by occupation group — aggregated from KNBS, KIPPRA, and sector councils</CardDescription>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Occupation Group</TableHead>
+                    <TableHead className="text-right">Current Vacancies</TableHead>
+                    <TableHead className="text-right">Projected Growth</TableHead>
+                    <TableHead>Urgency</TableHead>
+                    <TableHead className="pr-6">Primary Signal Source</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {(labourSignals.demandByOccupationGroup ?? []).map((occ: any) => (
+                      <TableRow key={occ.group}>
+                        <TableCell className="pl-6 font-medium text-xs">{occ.group}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(occ.currentVacancies)}</TableCell>
+                        <TableCell className={`text-right font-mono text-xs font-bold ${occ.projectedGrowth.startsWith("+") ? "text-emerald-400" : "text-destructive"}`}>{occ.projectedGrowth}</TableCell>
+                        <TableCell>
+                          <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${urgencyBg(occ.urgency)}`}>{occ.urgency}</span>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground pr-6">{occ.primarySignal}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Signal by horizon */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><Clock className="h-4 w-4 text-primary" />Signal Coverage by Planning Horizon</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {(labourSignals.signalsByHorizon ?? []).map((h: any) => (
+                    <div key={h.horizon} className="border border-border/40 rounded-lg p-3">
+                      <div className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1">{h.horizon}</div>
+                      <div className="text-xl font-bold font-mono">{h.signalCount}</div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5">signals</div>
+                      <div className={`text-xs font-mono mt-1 ${h.avgReliability >= 80 ? "text-emerald-400" : h.avgReliability >= 70 ? "text-amber-400" : "text-muted-foreground"}`}>{h.avgReliability}% avg reliability</div>
+                      <div className="text-[9px] text-muted-foreground mt-1">{(h.sectors ?? []).join(" · ")}</div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </>)}
         </TabsContent>
+
+        {/* ─── OUTPUT MAPPING ─── */}
+        <TabsContent value="output-mapping" className="space-y-4">
+          {loadingOutput ? <Skeleton className="h-64 w-full" /> : (<>
+
+            <div className="flex items-center gap-3">
+              <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{(outputMap ?? []).length} Programmes</Badge>
+              <span className="text-xs text-muted-foreground">Programme → discipline → occupation mapping via KSF v2.1 taxonomy</span>
+            </div>
+
+            {/* Programme mapping cards */}
+            {(outputMap ?? []).sort((a, b) => a.alignmentScore - b.alignmentScore).map(prog => (
+              <Card key={prog.id}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-sm">{prog.programme}</CardTitle>
+                      <CardDescription className="text-xs mt-0.5">{prog.institution}</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${alignBg(prog.alignmentScore >= 70 ? "aligned" : prog.alignmentScore >= 50 ? "moderate_mismatch" : "severe_mismatch")}`}>
+                        SAI {prog.alignmentScore}
+                      </span>
+                      <span className="text-[9px] font-mono text-muted-foreground">{prog.occupationCode}</span>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground flex-wrap">
+                    <span className="bg-primary/10 border border-primary/20 text-primary px-1.5 py-0.5 rounded">{prog.discipline}</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                    <span className="bg-muted/30 border border-muted/50 px-1.5 py-0.5 rounded">{prog.occupationGroup}</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                    <span className="bg-muted/20 border border-muted/40 px-1.5 py-0.5 rounded">{prog.alignedSector}</span>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div><div className="text-muted-foreground text-[10px] uppercase tracking-wide mb-0.5">Annual Output</div><div className="font-bold font-mono">{formatNumber(prog.annualOutput)}</div></div>
+                    <div><div className="text-muted-foreground text-[10px] uppercase tracking-wide mb-0.5">Absorption Rate</div><div className={`font-bold font-mono ${prog.absorptionRate >= 85 ? "text-emerald-400" : prog.absorptionRate >= 65 ? "text-amber-400" : "text-destructive"}`}>{prog.absorptionRate}%</div></div>
+                    <div><div className="text-muted-foreground text-[10px] uppercase tracking-wide mb-0.5">Avg Salary</div><div className="font-bold font-mono">KES {formatNumber(prog.avgSalaryKES)}</div></div>
+                    <div><div className="text-muted-foreground text-[10px] uppercase tracking-wide mb-0.5">Demand Ratio</div><div className={`font-bold font-mono ${prog.demandRatio >= 2 ? "text-amber-400" : "text-muted-foreground"}`}>{prog.demandRatio}×</div></div>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(prog.keyEmployers ?? []).map((e: string) => (
+                      <span key={e} className="text-[9px] bg-muted/20 border border-muted/40 px-1.5 py-0.5 rounded text-muted-foreground">{e}</span>
+                    ))}
+                  </div>
+                  <div className="text-[10px] bg-amber-500/8 border border-amber-500/20 rounded p-2 text-amber-300/90">
+                    <span className="font-semibold text-amber-400">Key Gap: </span>{prog.keyGap}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </>)}
+        </TabsContent>
+
+        {/* ─── REGIONAL MISMATCH ─── */}
+        <TabsContent value="regional" className="space-y-4">
+          {loadingRegional ? <Skeleton className="h-64 w-full" /> : (<>
+
+            {/* ASAL alert */}
+            <div className="border border-destructive/30 bg-destructive/8 rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <span className="font-semibold text-sm">Critical Regional Access Gap — ASAL Counties</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-2">
+                ASAL counties (Turkana, Mandera, Garissa, Wajir) have graduate absorption rates of 19–23% and face near-total skills shortages in Health, Engineering, and Education — despite having some of the highest vacancy-to-graduate ratios in the country. Deployment refusal from non-ASAL graduates exceeds 90%.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {(regional ?? []).filter((r: any) => r.asal).map((r: any) => (
+                  <div key={r.county} className="text-xs border border-destructive/20 rounded px-2 py-1 bg-destructive/5">
+                    <div className="font-semibold text-destructive">{r.county}</div>
+                    <div className="text-muted-foreground">{r.absorptionRate}% absorption · SAI {r.alignmentScore}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Regional table */}
+            <Card>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">County / Region</TableHead>
+                    <TableHead className="text-right">Graduates/yr</TableHead>
+                    <TableHead className="text-right">Jobs Available</TableHead>
+                    <TableHead className="text-right">Absorption</TableHead>
+                    <TableHead>SAI</TableHead>
+                    <TableHead>Top Shortages</TableHead>
+                    <TableHead className="pr-6">Key Challenge</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {(regional ?? []).sort((a: any, b: any) => a.absorptionRate - b.absorptionRate).map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell className="pl-6">
+                          <div className="flex items-center gap-1.5">
+                            <MapPin className="h-3 w-3 text-muted-foreground shrink-0" />
+                            <span className="font-medium text-xs">{r.county}</span>
+                            {r.asal && <span className="text-[9px] font-mono bg-destructive/15 border border-destructive/30 text-destructive px-1 rounded">ASAL</span>}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground ml-4.5">{r.region}</div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(r.totalGraduates)}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(r.jobsAvailable)}</TableCell>
+                        <TableCell className={`text-right font-mono text-xs font-bold ${r.absorptionRate >= 75 ? "text-emerald-400" : r.absorptionRate >= 60 ? "text-amber-400" : "text-destructive"}`}>{r.absorptionRate}%</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-10 h-1.5 bg-muted/20 rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full ${r.alignmentScore >= 60 ? "bg-emerald-500" : r.alignmentScore >= 45 ? "bg-amber-500" : "bg-destructive"}`} style={{ width: `${r.alignmentScore}%` }} />
+                            </div>
+                            <span className={`font-mono text-xs ${alignColor(r.alignmentScore)}`}>{r.alignmentScore}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-amber-400/90">{(r.topShortages ?? []).slice(0, 2).join(", ")}</TableCell>
+                        <TableCell className="text-[10px] text-muted-foreground pr-6 max-w-48">{r.keyChallenge}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Absorption rate bars */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><Globe className="h-4 w-4 text-primary" />Absorption Rate by County — Visual Comparison</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {(regional ?? []).sort((a: any, b: any) => b.absorptionRate - a.absorptionRate).map((r: any) => (
+                  <div key={r.county}>
+                    <div className="flex items-center justify-between mb-0.5 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-medium">{r.county}</span>
+                        {r.asal && <span className="text-[9px] font-mono bg-destructive/15 border border-destructive/30 text-destructive px-1 rounded">ASAL</span>}
+                        <span className="text-muted-foreground text-[10px]">{r.employerDensity} density</span>
+                      </div>
+                      <span className={`font-mono font-bold ${r.absorptionRate >= 75 ? "text-emerald-400" : r.absorptionRate >= 60 ? "text-amber-400" : "text-destructive"}`}>{r.absorptionRate}%</span>
+                    </div>
+                    <div className="h-2 bg-muted/20 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${r.absorptionRate >= 75 ? "bg-emerald-500" : r.absorptionRate >= 60 ? "bg-amber-500" : "bg-destructive/70"}`}
+                        style={{ width: `${r.absorptionRate}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </>)}
+        </TabsContent>
+
+        {/* ─── FORECAST ─── */}
+        <TabsContent value="forecast" className="space-y-4">
+          {loadingForecast ? <Skeleton className="h-64 w-full" /> : forecast && (<>
+
+            {/* National 5-year trajectory */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-primary" />National Education Pipeline — 5-Year Forecast (2024–2029)</CardTitle>
+                <CardDescription className="text-xs">Enrollment → graduation → employment flow, projected absorption rate, and model confidence bands</CardDescription>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Metric</TableHead>
+                    {(forecast.years ?? []).map((y: number) => <TableHead key={y} className="text-right font-mono text-xs">{y}</TableHead>)}
+                    <TableHead className="pr-6 text-right">Δ 24→29</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {[
+                      { label: "National Enrollment",   key: "nationalEnrollment",   fmt: (v: number) => `${(v/1000).toFixed(0)}K`, color: "text-primary" },
+                      { label: "Annual Graduation",     key: "nationalGraduation",   fmt: (v: number) => `${(v/1000).toFixed(0)}K`, color: "text-emerald-400" },
+                      { label: "Graduate Employment",   key: "nationalEmployment",   fmt: (v: number) => `${(v/1000).toFixed(0)}K`, color: "text-amber-400" },
+                      { label: "Absorption Rate",       key: "absorptionRate",       fmt: (v: number) => `${v}%`,                   color: "text-primary" },
+                    ].map(row => {
+                      const arr: number[] = forecast[row.key] ?? [];
+                      const delta = arr.length >= 2 ? ((arr[arr.length - 1] - arr[0]) / arr[0] * 100).toFixed(1) : "—";
+                      return (
+                        <TableRow key={row.label}>
+                          <TableCell className="pl-6 font-medium text-xs">{row.label}</TableCell>
+                          {arr.map((v, i) => <TableCell key={i} className={`text-right font-mono text-xs ${row.color}`}>{row.fmt(v)}</TableCell>)}
+                          <TableCell className="pr-6 text-right font-mono text-xs text-emerald-400 font-bold">+{delta}%</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Sector forecasts */}
+            <div className="space-y-4">
+              {(forecast.bySector ?? []).map((sec: any) => {
+                const isShortage = sec.gap[sec.gap.length - 1] < 0;
+                const isOversupply = sec.gap[sec.gap.length - 1] > 0;
+                const trendClass = sec.trend.includes("worsening") ? "border-destructive/30 bg-destructive/5" :
+                  sec.trend.includes("converging") || sec.trend.includes("improving") ? "border-emerald-500/30 bg-emerald-500/5" :
+                  "border-border/40";
+                return (
+                  <Card key={sec.code} className={`border ${trendClass}`}>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-start justify-between">
+                        <CardTitle className="text-sm">{sec.sector}</CardTitle>
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                          sec.trend.includes("worsening") ? "bg-destructive/15 border-destructive/30 text-destructive" :
+                          sec.trend.includes("converging") || sec.trend.includes("improving") ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                          "bg-muted/30 border-muted text-muted-foreground"
+                        }`}>{sec.trend.replace(/_/g, " ")}</span>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="flex items-end gap-2 h-16">
+                        {(sec.graduation ?? []).map((g: number, i: number) => {
+                          const demandVal = sec.demandSignal[i] ?? 0;
+                          const maxVal = Math.max(...sec.graduation, ...sec.demandSignal);
+                          return (
+                            <div key={i} className="flex-1 flex flex-col items-center gap-0.5">
+                              <div className="w-full flex gap-0.5 items-end" style={{ height: "40px" }}>
+                                <div className="flex-1 bg-primary/50 rounded-t" style={{ height: `${(g / maxVal) * 40}px` }} title={`Grad ${g}`} />
+                                <div className="flex-1 bg-amber-500/50 rounded-t" style={{ height: `${(demandVal / maxVal) * 40}px` }} title={`Demand ${demandVal}`} />
+                              </div>
+                              <div className="text-[8px] font-mono text-muted-foreground">{forecast.years[i]}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="flex items-center gap-3 text-[10px]">
+                        <div className="flex items-center gap-1"><div className="w-2 h-2 bg-primary/50 rounded-sm" /><span className="text-muted-foreground">Graduates</span></div>
+                        <div className="flex items-center gap-1"><div className="w-2 h-2 bg-amber-500/50 rounded-sm" /><span className="text-muted-foreground">Demand Signal</span></div>
+                        <div className={`ml-auto font-mono font-bold ${isShortage ? "text-amber-400" : isOversupply ? "text-destructive" : "text-emerald-400"}`}>
+                          2029 gap: {isShortage ? "-" : "+"}{formatNumber(Math.abs(sec.gap[sec.gap.length - 1]))}
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground italic">{sec.forecastNote}</p>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+
+            {/* Model assumptions */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><RefreshCw className="h-4 w-4 text-muted-foreground" />Model Assumptions & Confidence Bands</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {Object.entries(forecast.confidenceBands ?? {}).map(([level, text]) => (
+                    <div key={level} className="border border-border/40 rounded-lg p-3">
+                      <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${level === "high" ? "text-emerald-400" : level === "medium" ? "text-amber-400" : "text-muted-foreground"}`}>{level} confidence</div>
+                      <p className="text-[10px] text-muted-foreground">{text as string}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-1.5">
+                  {(forecast.keyAssumptions ?? []).map((a: string, i: number) => (
+                    <div key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
+                      <CheckCircle className="h-3 w-3 text-primary shrink-0 mt-0.5" />
+                      <span>{a}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </>)}
+        </TabsContent>
+
+        {/* ─── SCENARIO MODELLING ─── */}
+        <TabsContent value="scenarios" className="space-y-4">
+          {loadingScenarios ? <Skeleton className="h-64 w-full" /> : (<>
+            <div className="flex items-center gap-3">
+              <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{(scenarios ?? []).length} Scenarios</Badge>
+              <span className="text-xs text-muted-foreground">Policy levers — capacity adjustments, curriculum reforms, funding shifts, and equity interventions</span>
+            </div>
+
+            {(scenarios ?? []).map(sc => {
+              const costB = sc.cost > 0 ? `KES ${(sc.cost / 1e9).toFixed(1)}B` : sc.cost === 0 ? "Cost neutral" : "Budget saving";
+              const confColor = sc.confidence === "high" ? "text-emerald-400" : sc.confidence === "medium" ? "text-amber-400" : "text-muted-foreground";
+              const catColor = sc.category === "Capacity Adjustment" ? "bg-primary/15 border-primary/30 text-primary" :
+                sc.category === "Capacity Reduction" ? "bg-destructive/15 border-destructive/30 text-destructive" :
+                sc.category === "Curriculum Alignment" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                sc.category === "Funding Prioritisation" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+                "bg-muted/30 border-muted text-muted-foreground";
+              return (
+                <Card key={sc.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <CardTitle className="text-sm">{sc.name}</CardTitle>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${catColor}`}>{sc.category}</span>
+                        <span className={`text-[9px] font-mono ${confColor}`}>{sc.confidence} confidence</span>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="text-xs text-muted-foreground bg-muted/20 rounded-lg p-3 border border-border/30">
+                      <span className="font-semibold text-foreground">Lever: </span>{sc.lever}
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                      <div><div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Seats Changed</div><div className={`font-bold font-mono ${sc.seatsAdded > 0 ? "text-emerald-400" : sc.seatsAdded < 0 ? "text-destructive" : "text-muted-foreground"}`}>{sc.seatsAdded > 0 ? "+" : ""}{formatNumber(sc.seatsAdded)}</div></div>
+                      <div><div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Gap Change</div><div className={`font-bold font-mono ${sc.projectedGapChange < 0 ? "text-emerald-400" : "text-muted-foreground"}`}>{sc.projectedGapChange}%</div></div>
+                      <div><div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Cost</div><div className={`font-bold font-mono ${sc.cost === 0 ? "text-emerald-400" : "text-amber-400"}`}>{costB}</div></div>
+                      <div><div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Timeframe</div><div className="font-bold">{sc.implementationYears}yr</div></div>
+                    </div>
+                    <div className="text-xs">
+                      <span className="font-semibold text-emerald-400">Expected Impact: </span>
+                      <span className="text-muted-foreground">{sc.projectedImpact ?? sc.absorptionImpact}</span>
+                    </div>
+                    <div className="text-[10px] bg-amber-500/8 border border-amber-500/20 rounded p-2 text-amber-300/80">
+                      <span className="font-semibold text-amber-400">Trade-offs: </span>{sc.tradeoffs}
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {(sc.affectedSectors ?? []).map((s: string) => (
+                        <span key={s} className="text-[9px] bg-muted/20 border border-muted/40 px-1.5 py-0.5 rounded text-muted-foreground">{s}</span>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </>)}
+        </TabsContent>
+
+        {/* ─── ADVISORY OUTPUTS ─── */}
+        <TabsContent value="advisory" className="space-y-4">
+          {loadingAdvisory ? <Skeleton className="h-64 w-full" /> : (<>
+            <div className="flex items-center gap-3">
+              <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{(advisory ?? []).length} Recommendations</Badge>
+              <span className="text-xs text-muted-foreground">Prioritised policy recommendations — ranked by urgency, evidence quality, and impact potential</span>
+            </div>
+
+            {(advisory ?? []).sort((a, b) => a.priority - b.priority).map(adv => {
+              const catColor = adv.category === "urgent_action" ? "bg-destructive/15 border-destructive/30 text-destructive" :
+                adv.category === "structural_reform" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+                adv.category === "equity_intervention" ? "bg-primary/15 border-primary/30 text-primary" :
+                adv.category === "quick_win" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                "bg-muted/30 border-muted text-muted-foreground";
+              const confColor = adv.confidence === "high" ? "text-emerald-400" : adv.confidence === "medium" ? "text-amber-400" : "text-muted-foreground";
+              return (
+                <Card key={adv.id} className={`border ${adv.category === "urgent_action" ? "border-destructive/20" : adv.category === "quick_win" ? "border-emerald-500/20" : "border-border/40"}`}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start gap-3">
+                      <div className={`flex items-center justify-center w-7 h-7 rounded-full border-2 text-xs font-bold shrink-0 ${adv.category === "urgent_action" ? "border-destructive text-destructive" : adv.category === "quick_win" ? "border-emerald-500 text-emerald-400" : "border-primary text-primary"}`}>
+                        {adv.priority}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <CardTitle className="text-sm">{adv.title}</CardTitle>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${catColor}`}>{adv.category.replace("_", " ")}</span>
+                          <span className={`text-[10px] font-mono ${confColor}`}>{adv.confidence} confidence</span>
+                          <span className="text-[10px] text-muted-foreground">· {adv.timeframe}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-xs text-muted-foreground leading-relaxed">{adv.summary}</p>
+                    <div className="bg-muted/20 border border-border/40 rounded-lg p-3 text-xs">
+                      <div className="font-semibold text-foreground mb-1 flex items-center gap-1.5"><Zap className="h-3 w-3 text-primary" />Recommended Action</div>
+                      <p className="text-muted-foreground">{adv.recommendedAction}</p>
+                    </div>
+                    <div className="bg-emerald-500/8 border border-emerald-500/20 rounded-lg p-3 text-xs">
+                      <div className="font-semibold text-emerald-400 mb-1 flex items-center gap-1.5"><Target className="h-3 w-3" />Expected Impact</div>
+                      <p className="text-emerald-300/80">{adv.expectedImpact}</p>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex flex-wrap gap-1">
+                        {(adv.affectedSectors ?? []).map((s: string) => (
+                          <span key={s} className="text-[9px] bg-muted/20 border border-muted/40 px-1.5 py-0.5 rounded text-muted-foreground">{s}</span>
+                        ))}
+                      </div>
+                      {adv.budgetRequired > 0 && (
+                        <div className="text-amber-400 font-mono font-bold shrink-0">KES {(adv.budgetRequired / 1e9).toFixed(1)}B</div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {(adv.evidenceSources ?? []).map((src: string) => (
+                        <span key={src} className="text-[9px] bg-primary/8 border border-primary/20 px-1.5 py-0.5 rounded text-primary/70">{src}</span>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </>)}
+        </TabsContent>
+
       </Tabs>
     </div>
   );
