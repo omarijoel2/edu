@@ -55,6 +55,8 @@ import {
   MapPinned,
   Merge,
   Settings2,
+  Leaf,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
@@ -204,9 +206,13 @@ const modules: ModuleDef[] = [
     icon: GraduationCap,
     group: "Intelligence",
     sections: [
-      { id: "overview",  label: "Overview",         icon: LayoutDashboard },
-      { id: "outcomes",  label: "Outcomes",         icon: Trophy },
-      { id: "capacity",  label: "Demand & Capacity",icon: Target },
+      { id: "overview",      label: "Overview",             icon: LayoutDashboard },
+      { id: "outcomes",      label: "Placement Outcomes",   icon: Trophy },
+      { id: "demand",        label: "Demand & Capacity",    icon: Target },
+      { id: "utilization",   label: "Capacity Utilisation", icon: BarChart4 },
+      { id: "attrition",     label: "Completion & Risk",    icon: TrendingDown },
+      { id: "sustainability", label: "Programme Sustainability", icon: Leaf },
+      { id: "scenarios",     label: "Scenario Modelling",   icon: FlaskConical },
     ],
     defaultSection: "overview",
   },
