@@ -51,6 +51,7 @@ import {
   GraduationCap as GraduationCapIcon,
   MapPinned,
   Merge,
+  Settings2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
@@ -180,9 +181,12 @@ const modules: ModuleDef[] = [
     icon: GitMerge,
     group: "Intelligence",
     sections: [
-      { id: "overview",      label: "Overview",        icon: LayoutDashboard },
-      { id: "discrepancies", label: "Discrepancies",   icon: AlertTriangle },
-      { id: "confidence",    label: "Confidence Index",icon: ShieldCheck },
+      { id: "overview",      label: "Overview",            icon: LayoutDashboard },
+      { id: "discrepancies", label: "Discrepancies",       icon: AlertTriangle },
+      { id: "matching",      label: "Entity Matching",     icon: GitMerge },
+      { id: "confidence",    label: "Confidence Index",    icon: ShieldCheck },
+      { id: "workspace",     label: "Workspace",           icon: Search },
+      { id: "rules",         label: "Rules Engine",        icon: Settings2 },
     ],
     defaultSection: "overview",
   },
