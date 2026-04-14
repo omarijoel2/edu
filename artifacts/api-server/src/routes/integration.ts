@@ -800,4 +800,274 @@ router.get("/tsc/deployment-by-county", (_req, res) => res.json(tscDeploymentByC
 router.get("/tsc/subject-shortfalls", (_req, res) => res.json(tscSubjectShortfalls));
 router.get("/tsc/reconciliation", (_req, res) => res.json(tscNemisReconciliation));
 
+// ─── IFMIS / National Treasury ────────────────────────────────────────────────
+
+const ifmisStatus = {
+  system: "IFMIS (Integrated Financial Management Information System)",
+  owner: "National Treasury",
+  environment: "Production",
+  apiVersion: "2.0",
+  status: "error",
+  health: 0,
+  endpoint: "https://ifmis.treasury.go.ke/api/v2/education",
+  authMethod: "OAuth 2.0 + IP Whitelist",
+  lastSuccessfulSync: "2024-10-29T04:02:18Z",
+  tokenExpiredAt: "2024-10-31T00:00:00Z",
+  tokenRenewalSubmitted: "2024-11-02T09:14:00Z",
+  daysSinceBreach: 11,
+  pendingTicket: "TREASURY-ICT-2024-1142",
+  escalatedTo: "Director, ICT — National Treasury",
+  incidentTimeline: [
+    { date: "2024-10-29", event: "Last successful capitation data sync (03:02 EAT)", severity: "info" },
+    { date: "2024-10-31", event: "OAuth 2.0 token expired — not auto-renewed (no refresh token configured)", severity: "critical" },
+    { date: "2024-11-01", event: "Automated pipeline began failing silently — alert fired at 06:14 EAT", severity: "high" },
+    { date: "2024-11-02", event: "MoE ICT submitted token renewal request to Treasury ICT (Ticket TREASURY-ICT-2024-1142)", severity: "info" },
+    { date: "2024-11-05", event: "Treasury ICT acknowledged — awaiting Director sign-off for new client credentials", severity: "info" },
+    { date: "2024-11-10", event: "SLA breach confirmed — 10 days without financial data sync", severity: "critical" },
+    { date: "2024-11-14", event: "No resolution — manual data fallback activated (county officer Excel uploads)", severity: "high" },
+  ],
+};
+
+const ifmisDisbursements = [
+  { county: "Nairobi",       primaryCap: 284200000, secondaryCap: 142800000, tvetCap: 18400000, infraGrant: 42000000, equityBursary: 38400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Kiambu",        primaryCap: 198400000, secondaryCap: 98200000,  tvetCap: 12400000, infraGrant: 28000000, equityBursary: 24200000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Nakuru",        primaryCap: 182000000, secondaryCap: 84200000,  tvetCap: 10800000, infraGrant: 24000000, equityBursary: 28400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Uasin Gishu",   primaryCap: 148400000, secondaryCap: 72400000,  tvetCap: 9200000,  infraGrant: 20000000, equityBursary: 22400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Kisumu",        primaryCap: 164200000, secondaryCap: 78400000,  tvetCap: 10200000, infraGrant: 22000000, equityBursary: 26800000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Mombasa",       primaryCap: 142800000, secondaryCap: 68400000,  tvetCap: 8800000,  infraGrant: 18000000, equityBursary: 24400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Turkana",       primaryCap: 88400000,  secondaryCap: 28400000,  tvetCap: 4200000,  infraGrant: 42000000, equityBursary: 68400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Mandera",       primaryCap: 72400000,  secondaryCap: 22400000,  tvetCap: 3200000,  infraGrant: 36000000, equityBursary: 58400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Wajir",         primaryCap: 68400000,  secondaryCap: 20400000,  tvetCap: 3000000,  infraGrant: 34000000, equityBursary: 54400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Garissa",       primaryCap: 64200000,  secondaryCap: 18400000,  tvetCap: 2800000,  infraGrant: 32000000, equityBursary: 48400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Marsabit",      primaryCap: 58400000,  secondaryCap: 14400000,  tvetCap: 2400000,  infraGrant: 28000000, equityBursary: 42400000, lastSynced: "2024-10-29", status: "stale" },
+  { county: "Samburu",       primaryCap: 48400000,  secondaryCap: 12400000,  tvetCap: 2000000,  infraGrant: 24000000, equityBursary: 38400000, lastSynced: "2024-10-29", status: "stale" },
+];
+
+const ifmisManualFallback = [
+  { county: "Nairobi",     uploadedBy: "Nairobi County Director of Education",      uploadDate: "2024-11-08", period: "Oct 2024", records: 1842, verified: true,  note: "Excel export from county IFMIS dashboard — incomplete (missing TVET capitation)" },
+  { county: "Kiambu",      uploadedBy: "Kiambu County Director of Education",       uploadDate: "2024-11-09", period: "Oct 2024", records: 1284, verified: true,  note: "Manual reconciliation complete" },
+  { county: "Turkana",     uploadedBy: "Turkana County Director of Education",      uploadDate: "2024-11-11", period: "Oct 2024", records: 648,  verified: false, note: "Awaiting county director sign-off — infrastructure grant figures disputed" },
+  { county: "Mandera",     uploadedBy: "Mandera County Director of Education",      uploadDate: null,         period: "Oct 2024", records: 0,    verified: false, note: "No upload received — county office notified 2024-11-10" },
+  { county: "Wajir",       uploadedBy: "Wajir County Director of Education",        uploadDate: null,         period: "Oct 2024", records: 0,    verified: false, note: "No upload received — county office notified 2024-11-10" },
+];
+
+router.get("/ifmis/status",      (_req, res) => res.json(ifmisStatus));
+router.get("/ifmis/disbursements",(_req, res) => res.json(ifmisDisbursements));
+router.get("/ifmis/fallback",    (_req, res) => res.json(ifmisManualFallback));
+
+// ─── Institution MIS ──────────────────────────────────────────────────────────
+
+const institutionMisStatus = {
+  system: "Institution Management Information Systems (Federated)",
+  owner: "Multiple Institutions via MoE API Gateway",
+  environment: "Production",
+  apiVersion: "1.2",
+  status: "warning",
+  health: 74.8,
+  gateway: "https://gateway.education.go.ke/institution-mis/v1",
+  authMethod: "API Gateway Key (per institution)",
+  lastRun: "2024-11-13T22:18:44Z",
+  schedule: "Nightly 22:00 EAT",
+  totalInstitutions: 140,
+  responded: 122,
+  failed: 18,
+  partialData: 12,
+  avgResponseTimeMs: 198000,
+  slaMs: 240000,
+  uptime30d: 88.2,
+};
+
+const institutionMisConnections = [
+  { id: "im-001", name: "University of Nairobi",           type: "Public University",    status: "connected", responseMs: 142000, records: 18420, lastSync: "2024-11-13T22:04:12Z", completeness: 98.4 },
+  { id: "im-002", name: "Kenyatta University",             type: "Public University",    status: "connected", responseMs: 168000, records: 22840, lastSync: "2024-11-13T22:06:18Z", completeness: 96.8 },
+  { id: "im-003", name: "Jomo Kenyatta University",        type: "Public University",    status: "connected", responseMs: 182000, records: 14280, lastSync: "2024-11-13T22:08:42Z", completeness: 97.2 },
+  { id: "im-004", name: "Moi University",                  type: "Public University",    status: "connected", responseMs: 214000, records: 16840, lastSync: "2024-11-13T22:10:04Z", completeness: 94.4 },
+  { id: "im-005", name: "Egerton University",              type: "Public University",    status: "timeout",   responseMs: null,   records: 0,     lastSync: "2024-11-12T22:08:14Z", completeness: null },
+  { id: "im-006", name: "Maseno University",               type: "Public University",    status: "connected", responseMs: 228000, records: 9640,  lastSync: "2024-11-13T22:12:28Z", completeness: 91.2 },
+  { id: "im-007", name: "Strathmore University",           type: "Private University",   status: "connected", responseMs: 84000,  records: 3680,  lastSync: "2024-11-13T22:02:44Z", completeness: 99.4 },
+  { id: "im-008", name: "Catholic University of EA",       type: "Private University",   status: "connected", responseMs: 98000,  records: 2840,  lastSync: "2024-11-13T22:03:12Z", completeness: 96.2 },
+  { id: "im-009", name: "Technical University of Kenya",   type: "Technical University", status: "timeout",   responseMs: null,   records: 0,     lastSync: "2024-11-11T22:14:08Z", completeness: null },
+  { id: "im-010", name: "Pwani University",                type: "Public University",    status: "timeout",   responseMs: null,   records: 0,     lastSync: "2024-11-10T22:18:42Z", completeness: null },
+  { id: "im-011", name: "Dedan Kimathi University",        type: "Technical University", status: "connected", responseMs: 196000, records: 7240,  lastSync: "2024-11-13T22:14:18Z", completeness: 93.8 },
+  { id: "im-012", name: "Chuka University",                type: "Public University",    status: "connected", responseMs: 248000, records: 4280,  lastSync: "2024-11-13T22:16:28Z", completeness: 88.4 },
+  { id: "im-013", name: "Garissa University",              type: "Public University",    status: "timeout",   responseMs: null,   records: 0,     lastSync: "2024-11-08T22:22:14Z", completeness: null },
+  { id: "im-014", name: "South Eastern Kenya University",  type: "Public University",    status: "partial",   responseMs: 312000, records: 2840,  lastSync: "2024-11-13T22:18:44Z", completeness: 62.4 },
+  { id: "im-015", name: "Kibabii University",              type: "Public University",    status: "connected", responseMs: 224000, records: 4840,  lastSync: "2024-11-13T22:15:08Z", completeness: 90.4 },
+];
+
+const institutionMisDataTypes = [
+  { dataType: "Student Enrollment",        covered: 138, partial: 2, missing: 0, freshness: "24h", criticalGap: false },
+  { dataType: "Programme Registration",    covered: 132, partial: 6, missing: 2, freshness: "24h", criticalGap: false },
+  { dataType: "Faculty Headcount",         covered: 118, partial: 14, missing: 8, freshness: "Weekly", criticalGap: false },
+  { dataType: "Graduation Records",        covered: 108, partial: 18, missing: 14, freshness: "Annual", criticalGap: false },
+  { dataType: "Financial Aid Recipients",  covered: 98, partial: 22, missing: 20, freshness: "Monthly", criticalGap: true },
+  { dataType: "Infrastructure Inventory",  covered: 72, partial: 28, missing: 40, freshness: "Annual", criticalGap: true },
+  { dataType: "Research Output",           covered: 64, partial: 32, missing: 44, freshness: "Quarterly", criticalGap: false },
+];
+
+router.get("/institution-mis/status",      (_req, res) => res.json(institutionMisStatus));
+router.get("/institution-mis/connections", (_req, res) => res.json(institutionMisConnections));
+router.get("/institution-mis/data-types",  (_req, res) => res.json(institutionMisDataTypes));
+
+// ─── MoE Registry ─────────────────────────────────────────────────────────────
+
+const moeRegistryStatus = {
+  system: "MoE School Registry & GPS Database",
+  owner: "Ministry of Education — Data Directorate",
+  environment: "Production",
+  connectionType: "SFTP File Transfer",
+  authMethod: "SFTP Key Pair + VPN Tunnel",
+  status: "connected",
+  health: 92.6,
+  sftpHost: "sftp://registry.education.go.ke/exports/schools",
+  lastExport: "2024-11-13T03:15:00Z",
+  nextExport: "2024-11-20T03:00:00Z",
+  schedule: "Weekly Wednesday 03:00 EAT",
+  lastFileSize: "18.4 MB",
+  lastFileName: "moe_school_registry_20241113.csv",
+  totalSchools: 38400,
+  certExpiry: "2025-04-30",
+  uptime30d: 99.2,
+};
+
+const moeRegistrySchoolTypes = [
+  { type: "Public Primary Schools",      count: 18420, withGPS: 16840, gpsCompleteness: 91.4, nemisLinked: 18412, lastVerified: "2024-11-13" },
+  { type: "Public Secondary Schools",    count: 7840,  withGPS: 7420,  gpsCompleteness: 94.6, nemisLinked: 7836,  lastVerified: "2024-11-13" },
+  { type: "Private Primary Schools",     count: 5820,  withGPS: 4640,  gpsCompleteness: 79.7, nemisLinked: 5814,  lastVerified: "2024-11-13" },
+  { type: "Private Secondary Schools",   count: 2840,  withGPS: 2280,  gpsCompleteness: 80.3, nemisLinked: 2836,  lastVerified: "2024-11-13" },
+  { type: "TVET Institutions",           count: 2480,  withGPS: 1980,  gpsCompleteness: 79.8, nemisLinked: 2474,  lastVerified: "2024-11-13" },
+  { type: "ECD / Pre-Primary",           count: 1000,  withGPS: 680,   gpsCompleteness: 68.0, nemisLinked: 842,   lastVerified: "2024-11-13" },
+];
+
+const moeRegistryCountyCoverage = [
+  { county: "Nairobi",      total: 2840, registered: 2840, gpsComplete: 2780, registryScore: 99.4 },
+  { county: "Kiambu",       total: 2180, registered: 2180, gpsComplete: 2100, registryScore: 98.8 },
+  { county: "Nakuru",       total: 1920, registered: 1918, gpsComplete: 1840, registryScore: 97.2 },
+  { county: "Mombasa",      total: 1240, registered: 1240, gpsComplete: 1200, registryScore: 98.4 },
+  { county: "Kisumu",       total: 1480, registered: 1478, gpsComplete: 1420, registryScore: 97.8 },
+  { county: "Uasin Gishu",  total: 1180, registered: 1180, gpsComplete: 1140, registryScore: 98.2 },
+  { county: "Turkana",      total: 840,  registered: 828,  gpsComplete: 640,  registryScore: 82.4 },
+  { county: "Mandera",      total: 720,  registered: 698,  gpsComplete: 480,  registryScore: 78.8 },
+  { county: "Wajir",        total: 680,  registered: 664,  gpsComplete: 440,  registryScore: 79.4 },
+  { county: "Garissa",      total: 640,  registered: 624,  gpsComplete: 420,  registryScore: 80.2 },
+  { county: "Marsabit",     total: 480,  registered: 462,  gpsComplete: 320,  registryScore: 76.8 },
+  { county: "Samburu",      total: 420,  registered: 404,  gpsComplete: 284,  registryScore: 74.2 },
+];
+
+const moeRegistryAnomalies = [
+  { type: "Schools in MoE Registry but absent from NEMIS", count: 88,  severity: "critical", action: "Cross-validation with NEMIS School Registry team — potential ghost schools" },
+  { type: "Duplicate NEMIS codes in registry export",      count: 42,  severity: "medium",   action: "Resolved in Oct 2024 export — monitoring" },
+  { type: "Missing GPS coordinates (primary schools)",     count: 214, severity: "medium",   action: "County directors tasked with field GPS collection by Dec 2024" },
+  { type: "Schools with zero enrollment in registry",      count: 124, severity: "high",     action: "Ghost school investigation — 18 confirmed closed, 106 under review" },
+  { type: "County code mismatch with IEBC boundaries",     count: 34,  severity: "low",      action: "IEBC 2022 delimitation not yet reflected — update scheduled" },
+  { type: "School type misclassification (audit sample)",  count: 18,  severity: "low",      action: "Manual correction in progress" },
+];
+
+router.get("/moe-registry/status",          (_req, res) => res.json(moeRegistryStatus));
+router.get("/moe-registry/school-types",    (_req, res) => res.json(moeRegistrySchoolTypes));
+router.get("/moe-registry/county-coverage", (_req, res) => res.json(moeRegistryCountyCoverage));
+router.get("/moe-registry/anomalies",       (_req, res) => res.json(moeRegistryAnomalies));
+
+// ─── KNBS / KIPPRA ────────────────────────────────────────────────────────────
+
+const knbsStatus = {
+  system: "KNBS + KIPPRA Labour & Socioeconomic Intelligence",
+  ownerKnbs: "Kenya National Bureau of Statistics",
+  ownerKippra: "Kenya Institute for Public Policy Research and Analysis",
+  environment: "Production",
+  status: "connected",
+  health: 88.4,
+  knbsEndpoint: "https://open.knbs.or.ke/api/v1",
+  kippraEndpoint: "sftp://kippra.or.ke/datasets",
+  authMethodKnbs: "API Key",
+  authMethodKippra: "SFTP Key Pair",
+  apiKeyExpiry: "2025-06-30",
+  lastSync: "2024-11-12T06:30:00Z",
+  nextSync: "2024-11-19T06:00:00Z",
+  schedule: "Weekly Tuesday 06:00 EAT",
+  uptime30d: 95.4,
+};
+
+const knbsLabourData = [
+  { sector: "Education & Training",          employed: 328400, unemployed: 42800, absorptionRate: 88.4, avgSalaryKES: 68400,  demand: "high",    trend: "rising" },
+  { sector: "Health & Medical",              employed: 184200, unemployed: 14200, absorptionRate: 92.8, avgSalaryKES: 84200,  demand: "high",    trend: "rising" },
+  { sector: "ICT & Digital",                 employed: 142800, unemployed: 18400, absorptionRate: 88.6, avgSalaryKES: 124800, demand: "critical", trend: "rising" },
+  { sector: "Engineering & Construction",    employed: 248400, unemployed: 38400, absorptionRate: 86.6, avgSalaryKES: 94200,  demand: "high",    trend: "stable" },
+  { sector: "Agriculture & Food",            employed: 412800, unemployed: 84200, absorptionRate: 83.1, avgSalaryKES: 42400,  demand: "medium",  trend: "declining" },
+  { sector: "Business & Finance",            employed: 284200, unemployed: 48200, absorptionRate: 85.5, avgSalaryKES: 78400,  demand: "medium",  trend: "stable" },
+  { sector: "Arts, Humanities & Social Sci", employed: 98400,  unemployed: 42400, absorptionRate: 69.9, avgSalaryKES: 38200,  demand: "low",     trend: "declining" },
+  { sector: "Law & Paralegal",               employed: 64200,  unemployed: 14800, absorptionRate: 81.3, avgSalaryKES: 108400, demand: "medium",  trend: "stable" },
+];
+
+const knbsSkillsGap = [
+  { skill: "Software Engineering / Development",  demandScore: 98, supplyScore: 42, gapScore: 56, linkedProgram: "BSc Computer Science", urgency: "critical" },
+  { skill: "Nursing & Midwifery",                 demandScore: 94, supplyScore: 48, gapScore: 46, linkedProgram: "BSc Nursing",          urgency: "critical" },
+  { skill: "Data Science / Analytics",            demandScore: 92, supplyScore: 28, gapScore: 64, linkedProgram: "BSc Statistics/CS",    urgency: "critical" },
+  { skill: "Civil & Structural Engineering",      demandScore: 88, supplyScore: 54, gapScore: 34, linkedProgram: "BSc Civil Engineering", urgency: "high" },
+  { skill: "Secondary Mathematics Teaching",      demandScore: 86, supplyScore: 62, gapScore: 24, linkedProgram: "BEd (Science)",        urgency: "high" },
+  { skill: "Medical Laboratory Science",          demandScore: 84, supplyScore: 38, gapScore: 46, linkedProgram: "BSc Medical Lab",      urgency: "high" },
+  { skill: "Agribusiness Management",             demandScore: 72, supplyScore: 64, gapScore: 8,  linkedProgram: "BSc Agribusiness",     urgency: "medium" },
+  { skill: "Arts & Humanities (General)",         demandScore: 22, supplyScore: 84, gapScore: -62, linkedProgram: "BA Arts (Various)",   urgency: "oversupply" },
+];
+
+router.get("/knbs/status",      (_req, res) => res.json(knbsStatus));
+router.get("/knbs/labour-data", (_req, res) => res.json(knbsLabourData));
+router.get("/knbs/skills-gap",  (_req, res) => res.json(knbsSkillsGap));
+
+// ─── IEBC / KNBS GIS ─────────────────────────────────────────────────────────
+
+const gisStatus = {
+  system: "IEBC + KNBS Geospatial Boundaries Service",
+  ownerIebc: "Independent Electoral & Boundaries Commission",
+  ownerKnbs: "Kenya National Bureau of Statistics",
+  environment: "Production",
+  status: "connected",
+  health: 99.8,
+  iebcEndpoint: "sftp://gis.iebc.or.ke/boundaries",
+  knbsGisEndpoint: "https://open.knbs.or.ke/gis",
+  authMethodIebc: "SFTP Key Pair",
+  authMethodKnbs: "API Key",
+  lastSync: "2024-11-08T01:00:00Z",
+  nextSync: "On boundary change event",
+  schedule: "On-demand / post-delimitation",
+  boundaryEdition: "2022 Delimitation (Post-Election)",
+  coordinateSystem: "WGS84 (EPSG:4326)",
+  projectionLocal: "Arc 1960 / UTM Zone 37S",
+  uptime30d: 99.9,
+};
+
+const gisCoverage = [
+  { level: "County",            total: 47,    mapped: 47,    schoolsLinked: 38400, pctLinked: 100.0, lastUpdated: "2022-10-14", note: "Complete — 2022 delimitation applied" },
+  { level: "Sub-County",        total: 290,   mapped: 290,   schoolsLinked: 38400, pctLinked: 100.0, lastUpdated: "2022-10-14", note: "Complete" },
+  { level: "Ward",              total: 1450,  mapped: 1448,  schoolsLinked: 37840, pctLinked: 98.5,  lastUpdated: "2022-10-14", note: "2 wards missing boundary polygon — pending IEBC correction" },
+  { level: "School Catchment",  total: 38400, mapped: 31480, schoolsLinked: 31480, pctLinked: 82.0,  lastUpdated: "2024-06-01", note: "Catchment zones computed from GPS — 17.8% of schools missing GPS" },
+  { level: "Village / Sublocation", total: 6612, mapped: 6208, schoolsLinked: 36840, pctLinked: 96.0, lastUpdated: "2022-10-14", note: "Sublocation boundaries from 1999 census — under review" },
+];
+
+const gisDatasets = [
+  { dataset: "County Boundaries (GeoJSON)",         version: "2022-v3.1", fileSize: "4.2 MB",  records: 47,   status: "current", lastVerified: "2024-11-08" },
+  { dataset: "Sub-County Boundaries (GeoJSON)",     version: "2022-v3.1", fileSize: "12.8 MB", records: 290,  status: "current", lastVerified: "2024-11-08" },
+  { dataset: "Ward Boundaries (GeoJSON)",           version: "2022-v3.1", fileSize: "28.4 MB", records: 1450, status: "current", lastVerified: "2024-11-08" },
+  { dataset: "School GPS Points (KMZ)",             version: "2024-v2.1", fileSize: "8.4 MB",  records: 38400, status: "partial", lastVerified: "2024-11-13" },
+  { dataset: "Population Density Grid (KNBS)",      version: "2019 Census", fileSize: "142 MB", records: null, status: "outdated", lastVerified: "2024-01-15" },
+  { dataset: "Urban-Rural Classification (KNBS)",   version: "2019 Census", fileSize: "2.4 MB", records: 47,   status: "outdated", lastVerified: "2024-01-15" },
+  { dataset: "Road Network (Major Roads)",          version: "2023-v1.2",  fileSize: "84 MB",  records: null, status: "current", lastVerified: "2024-08-20" },
+];
+
+const gisSchoolMapping = [
+  { county: "Nairobi",      schools: 2840, geoLinked: 2840, wardCovered: 85, pct: 100.0 },
+  { county: "Kiambu",       schools: 2180, geoLinked: 2172, wardCovered: 60, pct: 99.6 },
+  { county: "Nakuru",       schools: 1920, geoLinked: 1884, wardCovered: 55, pct: 98.1 },
+  { county: "Turkana",      schools: 840,  geoLinked: 694,  wardCovered: 42, pct: 82.6 },
+  { county: "Mandera",      schools: 720,  geoLinked: 556,  wardCovered: 38, pct: 77.2 },
+  { county: "Wajir",        schools: 680,  geoLinked: 524,  wardCovered: 32, pct: 77.1 },
+  { county: "Garissa",      schools: 640,  geoLinked: 504,  wardCovered: 30, pct: 78.8 },
+  { county: "Marsabit",     schools: 480,  geoLinked: 362,  wardCovered: 28, pct: 75.4 },
+];
+
+router.get("/gis/status",         (_req, res) => res.json(gisStatus));
+router.get("/gis/coverage",       (_req, res) => res.json(gisCoverage));
+router.get("/gis/datasets",       (_req, res) => res.json(gisDatasets));
+router.get("/gis/school-mapping", (_req, res) => res.json(gisSchoolMapping));
+
 export default router;

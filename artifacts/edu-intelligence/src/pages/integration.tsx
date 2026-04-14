@@ -13,7 +13,8 @@ import {
   ArrowUpRight, Layers, ChevronRight, Tag, User,
   GraduationCap, UserCheck, CheckCircle2, XCircle, Wifi, WifiOff,
   AlertCircle, MapPin, BookOpen, Users, Activity, ChevronDown, ChevronUp,
-  ArrowRightLeft,
+  ArrowRightLeft, Banknote, Building2, BarChart2, Globe, Map,
+  ExternalLink, FileText, Landmark, Satellite, TreePine,
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
@@ -194,6 +195,28 @@ export default function Integration() {
     queryFn: () => fetch(`${BASE}/api/integration/tsc/reconciliation`).then(r => r.json()),
   });
 
+  const { data: ifmisConn }        = useQuery<any>({ queryKey: ["ifmis-status"],        queryFn: () => fetch(`${BASE}/api/integration/ifmis/status`).then(r => r.json()) });
+  const { data: ifmisDisbursements }= useQuery<any[]>({ queryKey: ["ifmis-disbursements"], queryFn: () => fetch(`${BASE}/api/integration/ifmis/disbursements`).then(r => r.json()) });
+  const { data: ifmisFallback }    = useQuery<any[]>({ queryKey: ["ifmis-fallback"],    queryFn: () => fetch(`${BASE}/api/integration/ifmis/fallback`).then(r => r.json()) });
+
+  const { data: imiStatus }        = useQuery<any>({ queryKey: ["imi-status"],        queryFn: () => fetch(`${BASE}/api/integration/institution-mis/status`).then(r => r.json()) });
+  const { data: imiConnections }   = useQuery<any[]>({ queryKey: ["imi-connections"],   queryFn: () => fetch(`${BASE}/api/integration/institution-mis/connections`).then(r => r.json()) });
+  const { data: imiDataTypes }     = useQuery<any[]>({ queryKey: ["imi-data-types"],   queryFn: () => fetch(`${BASE}/api/integration/institution-mis/data-types`).then(r => r.json()) });
+
+  const { data: moeRegStatus }     = useQuery<any>({ queryKey: ["moe-reg-status"],     queryFn: () => fetch(`${BASE}/api/integration/moe-registry/status`).then(r => r.json()) });
+  const { data: moeRegTypes }      = useQuery<any[]>({ queryKey: ["moe-reg-types"],    queryFn: () => fetch(`${BASE}/api/integration/moe-registry/school-types`).then(r => r.json()) });
+  const { data: moeRegCounty }     = useQuery<any[]>({ queryKey: ["moe-reg-county"],   queryFn: () => fetch(`${BASE}/api/integration/moe-registry/county-coverage`).then(r => r.json()) });
+  const { data: moeRegAnomalies }  = useQuery<any[]>({ queryKey: ["moe-reg-anomalies"],queryFn: () => fetch(`${BASE}/api/integration/moe-registry/anomalies`).then(r => r.json()) });
+
+  const { data: knbsConn }         = useQuery<any>({ queryKey: ["knbs-status"],       queryFn: () => fetch(`${BASE}/api/integration/knbs/status`).then(r => r.json()) });
+  const { data: knbsLabour }       = useQuery<any[]>({ queryKey: ["knbs-labour"],      queryFn: () => fetch(`${BASE}/api/integration/knbs/labour-data`).then(r => r.json()) });
+  const { data: knbsSkills }       = useQuery<any[]>({ queryKey: ["knbs-skills"],      queryFn: () => fetch(`${BASE}/api/integration/knbs/skills-gap`).then(r => r.json()) });
+
+  const { data: gisConn }          = useQuery<any>({ queryKey: ["gis-status"],        queryFn: () => fetch(`${BASE}/api/integration/gis/status`).then(r => r.json()) });
+  const { data: gisCoverage }      = useQuery<any[]>({ queryKey: ["gis-coverage"],    queryFn: () => fetch(`${BASE}/api/integration/gis/coverage`).then(r => r.json()) });
+  const { data: gisDatasets }      = useQuery<any[]>({ queryKey: ["gis-datasets"],    queryFn: () => fetch(`${BASE}/api/integration/gis/datasets`).then(r => r.json()) });
+  const { data: gisSchoolMap }     = useQuery<any[]>({ queryKey: ["gis-school-map"],  queryFn: () => fetch(`${BASE}/api/integration/gis/school-mapping`).then(r => r.json()) });
+
   const triggerRerun = async (id: string) => {
     setRerunning(id);
     try {
@@ -210,7 +233,12 @@ export default function Integration() {
     "nemis":     { title: "NEMIS Integration Link",         description: "Primary data source — National Education Management Information System. Live enrollment data, school registry validation, data quality scoring, and pipeline health across all 6 NEMIS sub-modules." },
     "kuccps":    { title: "KUCCPS Integration Link",        description: "Live data feed from the Kenya Universities & Colleges Central Placement Service — placement cycle analytics, county equity, program demand, and NEMIS reconciliation." },
     "tsc":         { title: "TSC Integration Link",           description: "Live connection to the Teachers Service Commission HRMS — deployment gaps by county, subject shortfalls, schema drift alerts, and NEMIS cross-system reconciliation." },
-    "connections": { title: "Connection Manager",             description: "Centralised management of all 8 external system connections — health monitoring, authentication status, SLA tracking, test controls, and incident alerts for every education sector integration." },
+    "connections":    { title: "Connection Manager",              description: "Centralised management of all 8 external system connections — health monitoring, authentication status, SLA tracking, test controls, and incident alerts for every education sector integration." },
+    "ifmis":          { title: "IFMIS / National Treasury Link",   description: "Integration with the Integrated Financial Management Information System — capitation disbursements by county, infrastructure grants, bursary flows, incident timeline, and manual fallback status." },
+    "institution-mis":{ title: "Institution MIS Link",             description: "Federated connection to 140 university and college Management Information Systems — per-institution health, data completeness by type, response time distribution, and partial-data alerts." },
+    "moe-registry":   { title: "MoE School Registry Link",         description: "Weekly SFTP registry export from the MoE Data Directorate — school type coverage, GPS completeness by county, NEMIS cross-validation anomalies, and registry integrity issues." },
+    "knbs":           { title: "KNBS / KIPPRA Intelligence Link",  description: "Labour market and socioeconomic intelligence from KNBS and KIPPRA — employment absorption by sector, salary benchmarks, skills gap analysis, and graduate demand signals." },
+    "gis":            { title: "IEBC / KNBS GIS Link",             description: "Geospatial boundary service — county, sub-county, and ward boundaries from the 2022 delimitation, school GPS mapping completeness, and geospatial dataset registry." },
   };
   const currentMeta = sectionMeta[section] ?? { title: "Integration & Data Source Layer", description: "" };
 
@@ -1310,6 +1338,12 @@ export default function Integration() {
           {/* Connection cards */}
           {loadingConnections ? Array(8).fill(0).map((_, i) => <Skeleton key={i} className="h-40 w-full" />) :
             (connectionList ?? []).map(conn => {
+              const connSectionMap: Record<string, string> = {
+                "conn-nemis": "nemis", "conn-tsc": "tsc", "conn-kuccps": "kuccps",
+                "conn-ifmis": "ifmis", "conn-institution-mis": "institution-mis",
+                "conn-moe-registry": "moe-registry", "conn-knbs": "knbs", "conn-iebc-knbs-geo": "gis",
+              };
+              const linkedSection = connSectionMap[conn.id];
               const isExpanded = expandedConn === conn.id;
               const isTesting  = testingConn === conn.id;
               const testResult = testResults[conn.id];
@@ -1354,6 +1388,12 @@ export default function Integration() {
                           onClick={() => testConnection(conn.id)}>
                           {isTesting ? <><RefreshCw className="h-3 w-3 animate-spin mr-1" />Testing…</> : "Test"}
                         </Button>
+                        {linkedSection && (
+                          <Button variant="outline" size="sm" className="text-xs h-7 px-2.5 gap-1 text-primary border-primary/30"
+                            onClick={() => setSection(linkedSection)}>
+                            <ExternalLink className="h-3 w-3" />View Link
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={() => setExpandedConn(isExpanded ? null : conn.id)}>
                           {isExpanded ? "Collapse ▲" : "Details ▼"}
                         </Button>
@@ -1522,6 +1562,639 @@ export default function Integration() {
             })
           }
 
+        </TabsContent>
+
+        {/* ─── IFMIS / TREASURY ─── */}
+        <TabsContent value="ifmis" className="space-y-4">
+          {ifmisConn && (
+            <div className="border border-destructive/40 bg-destructive/10 rounded-lg p-4 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <Banknote className="h-4 w-4 text-destructive" />
+                    <span className="font-semibold">{ifmisConn.system}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase bg-destructive/20 border-destructive/40 text-destructive">ERROR</span>
+                    <span className="text-[10px] bg-muted/30 border border-border/40 text-muted-foreground px-1.5 py-0.5 rounded font-mono">{ifmisConn.environment}</span>
+                  </div>
+                  <p className="text-xs font-mono text-muted-foreground">{ifmisConn.endpoint}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Auth: {ifmisConn.authMethod} · API v{ifmisConn.apiVersion}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-2xl font-bold text-destructive font-mono">{ifmisConn.daysSinceBreach}d</div>
+                  <div className="text-[10px] text-muted-foreground">SLA breach</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div><span className="text-muted-foreground">Last sync: </span><span className="font-mono text-muted-foreground/80">{new Date(ifmisConn.lastSuccessfulSync).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" })}</span></div>
+                <div><span className="text-muted-foreground">Token expired: </span><span className="font-mono text-destructive">{ifmisConn.tokenExpiredAt.split("T")[0]}</span></div>
+                <div><span className="text-muted-foreground">Renewal ticket: </span><span className="font-mono text-amber-400">{ifmisConn.pendingTicket}</span></div>
+                <div><span className="text-muted-foreground">Escalated to: </span><span className="font-mono">{ifmisConn.escalatedTo}</span></div>
+              </div>
+            </div>
+          )}
+
+          {/* Incident Timeline */}
+          {ifmisConn?.incidentTimeline && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><Clock className="h-4 w-4 text-destructive" />Incident Timeline</CardTitle>
+                <CardDescription className="text-xs">Chronological record of the IFMIS token expiry and recovery actions</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {ifmisConn.incidentTimeline.map((ev: any, i: number) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${ev.severity === "critical" ? "bg-destructive" : ev.severity === "high" ? "bg-amber-400" : "bg-muted-foreground"}`} />
+                    <span className="font-mono text-xs text-muted-foreground shrink-0 w-24">{ev.date}</span>
+                    <span className={`text-xs ${ev.severity === "critical" ? "text-destructive" : ev.severity === "high" ? "text-amber-400" : "text-muted-foreground"}`}>{ev.event}</span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Last known disbursements */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-400" />Last Known Disbursements (Oct 2024 — Stale)
+              </CardTitle>
+              <CardDescription className="text-xs">Data from final successful sync 2024-10-29. Not refreshed. Figures in KES.</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">County</TableHead>
+                    <TableHead className="text-right">Primary Cap</TableHead>
+                    <TableHead className="text-right">Secondary Cap</TableHead>
+                    <TableHead className="text-right">TVET Cap</TableHead>
+                    <TableHead className="text-right">Infra Grant</TableHead>
+                    <TableHead className="text-right pr-6">Equity Bursary</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {(ifmisDisbursements ?? []).map((d: any) => (
+                      <TableRow key={d.county}>
+                        <TableCell className="pl-6 font-medium text-xs">{d.county}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{(d.primaryCap / 1000000).toFixed(1)}M</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{(d.secondaryCap / 1000000).toFixed(1)}M</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{(d.tvetCap / 1000000).toFixed(1)}M</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{(d.infraGrant / 1000000).toFixed(1)}M</TableCell>
+                        <TableCell className="text-right font-mono text-xs text-amber-400 pr-6">{(d.equityBursary / 1000000).toFixed(1)}M</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Manual fallback */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><FileText className="h-4 w-4 text-primary" />Manual Fallback — County Officer Uploads</CardTitle>
+              <CardDescription className="text-xs">Excel uploads from county directors while API connection is down</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">County</TableHead>
+                  <TableHead>Uploaded By</TableHead>
+                  <TableHead>Upload Date</TableHead>
+                  <TableHead className="text-right">Records</TableHead>
+                  <TableHead className="pr-6">Verified</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(ifmisFallback ?? []).map((f: any) => (
+                    <TableRow key={f.county}>
+                      <TableCell className="pl-6 font-medium text-xs">{f.county}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{f.uploadedBy}</TableCell>
+                      <TableCell className={`font-mono text-xs ${f.uploadDate ? "text-foreground" : "text-destructive"}`}>{f.uploadDate ?? "Not received"}</TableCell>
+                      <TableCell className={`text-right font-mono text-xs ${f.records > 0 ? "text-foreground" : "text-destructive"}`}>{f.records > 0 ? formatNumber(f.records) : "—"}</TableCell>
+                      <TableCell className="pr-6">
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${f.verified ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" : "bg-amber-500/15 border-amber-500/30 text-amber-400"}`}>{f.verified ? "Verified" : "Pending"}</span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <div className="px-6 pt-2 text-xs text-muted-foreground italic">{(ifmisFallback ?? []).filter((f: any) => !f.uploadDate).length} counties have not uploaded — manual follow-up required.</div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ─── INSTITUTION MIS ─── */}
+        <TabsContent value="institution-mis" className="space-y-4">
+          {imiStatus && (
+            <div className="border border-amber-500/40 bg-amber-500/10 rounded-lg p-4 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <Building2 className="h-4 w-4 text-amber-400" />
+                    <span className="font-semibold">{imiStatus.system}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase bg-amber-500/20 border-amber-500/40 text-amber-400">WARNING</span>
+                    <span className="text-[10px] bg-muted/30 border border-border/40 text-muted-foreground px-1.5 py-0.5 rounded font-mono">Federated</span>
+                  </div>
+                  <p className="text-xs font-mono text-muted-foreground">{imiStatus.gateway}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Auth: {imiStatus.authMethod} · v{imiStatus.apiVersion}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-2xl font-bold text-amber-400 font-mono">{imiStatus.health}%</div>
+                  <div className="text-[10px] text-muted-foreground">Health</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+                {[
+                  { label: "Total", value: imiStatus.totalInstitutions, color: "" },
+                  { label: "Responded", value: imiStatus.responded, color: "text-emerald-400" },
+                  { label: "Failed / Timeout", value: imiStatus.failed, color: "text-destructive" },
+                  { label: "Partial Data", value: imiStatus.partialData, color: "text-amber-400" },
+                  { label: "SLA Target", value: `${(imiStatus.slaMs/1000).toFixed(0)}s`, color: "" },
+                ].map(s => (
+                  <div key={s.label} className="bg-muted/20 rounded px-3 py-2">
+                    <div className="text-[10px] text-muted-foreground">{s.label}</div>
+                    <div className={`text-lg font-bold font-mono ${s.color}`}>{s.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Per-institution status */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" />Institution Connection Status</CardTitle>
+              <CardDescription className="text-xs">Last nightly run · 22:00 EAT · 2024-11-13</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Institution</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Response</TableHead>
+                  <TableHead className="text-right">Records</TableHead>
+                  <TableHead className="text-right pr-6">Completeness</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(imiConnections ?? []).map((inst: any) => (
+                    <TableRow key={inst.id}>
+                      <TableCell className="pl-6 font-medium text-xs">{inst.name}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{inst.type}</TableCell>
+                      <TableCell>
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${
+                          inst.status === "connected" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                          inst.status === "timeout" ? "bg-destructive/15 border-destructive/30 text-destructive" :
+                          inst.status === "partial" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" : "bg-muted/30 border-border/40 text-muted-foreground"
+                        }`}>{inst.status}</span>
+                      </TableCell>
+                      <TableCell className={`text-right font-mono text-xs ${inst.responseMs ? (inst.responseMs > 240000 ? "text-destructive" : inst.responseMs > 180000 ? "text-amber-400" : "text-emerald-400") : "text-destructive"}`}>
+                        {inst.responseMs ? `${(inst.responseMs/1000).toFixed(0)}s` : "Timeout"}
+                      </TableCell>
+                      <TableCell className={`text-right font-mono text-xs ${inst.records > 0 ? "text-foreground" : "text-destructive"}`}>{inst.records > 0 ? formatNumber(inst.records) : "—"}</TableCell>
+                      <TableCell className={`text-right font-mono text-xs pr-6 ${inst.completeness ? (inst.completeness >= 95 ? "text-emerald-400" : inst.completeness >= 80 ? "text-amber-400" : "text-destructive") : "text-destructive"}`}>
+                        {inst.completeness ? `${inst.completeness}%` : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Data types coverage */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Database className="h-4 w-4 text-primary" />Data Type Coverage Across All Institutions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {(imiDataTypes ?? []).map((dt: any) => (
+                <div key={dt.dataType}>
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium">{dt.dataType}</span>
+                      {dt.criticalGap && <span className="text-[10px] bg-destructive/15 border border-destructive/30 text-destructive px-1.5 py-0.5 rounded font-mono uppercase">Critical Gap</span>}
+                    </div>
+                    <span className="text-xs text-muted-foreground font-mono">{dt.freshness} refresh</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-2 bg-muted/30 rounded-full overflow-hidden flex">
+                      <div className="h-full bg-emerald-500" style={{ width: `${(dt.covered / 140) * 100}%` }} />
+                      <div className="h-full bg-amber-500" style={{ width: `${(dt.partial / 140) * 100}%` }} />
+                      <div className="h-full bg-destructive/60" style={{ width: `${(dt.missing / 140) * 100}%` }} />
+                    </div>
+                    <div className="text-[10px] font-mono text-muted-foreground shrink-0 w-40 text-right">
+                      <span className="text-emerald-400">{dt.covered}</span> · <span className="text-amber-400">{dt.partial} partial</span> · <span className="text-destructive">{dt.missing} missing</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ─── MOE REGISTRY ─── */}
+        <TabsContent value="moe-registry" className="space-y-4">
+          {moeRegStatus && (
+            <div className="border border-emerald-500/40 bg-emerald-500/10 rounded-lg p-4 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <BookMarked className="h-4 w-4 text-emerald-400" />
+                    <span className="font-semibold">{moeRegStatus.system}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase bg-emerald-500/20 border-emerald-500/30 text-emerald-400">CONNECTED</span>
+                    <span className="text-[10px] bg-muted/30 border border-border/40 text-muted-foreground px-1.5 py-0.5 rounded font-mono">SFTP File Transfer</span>
+                  </div>
+                  <p className="text-xs font-mono text-muted-foreground">{moeRegStatus.sftpHost}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Auth: {moeRegStatus.authMethod} · Last file: {moeRegStatus.lastFileName} ({moeRegStatus.lastFileSize})</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-2xl font-bold text-emerald-400 font-mono">{moeRegStatus.health}%</div>
+                  <div className="text-[10px] text-muted-foreground">Health</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                {[
+                  { label: "Total Schools", value: formatNumber(moeRegStatus.totalSchools) },
+                  { label: "Last Export", value: new Date(moeRegStatus.lastExport).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" }) },
+                  { label: "Next Export", value: new Date(moeRegStatus.nextExport).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" }) },
+                  { label: "Cert Expiry", value: moeRegStatus.certExpiry },
+                ].map(s => (
+                  <div key={s.label} className="bg-muted/20 rounded px-3 py-2">
+                    <div className="text-[10px] text-muted-foreground">{s.label}</div>
+                    <div className="text-sm font-bold font-mono">{s.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* School types */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><BookMarked className="h-4 w-4 text-primary" />School Type Registry</CardTitle>
+              <CardDescription className="text-xs">Count, GPS completeness, and NEMIS linkage by school category</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">School Type</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">With GPS</TableHead>
+                  <TableHead>GPS Completeness</TableHead>
+                  <TableHead className="text-right pr-6">NEMIS Linked</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(moeRegTypes ?? []).map((t: any) => (
+                    <TableRow key={t.type}>
+                      <TableCell className="pl-6 font-medium text-xs">{t.type}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(t.count)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(t.withGPS)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-20 h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full ${t.gpsCompleteness >= 90 ? "bg-emerald-500" : t.gpsCompleteness >= 75 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${t.gpsCompleteness}%` }} />
+                          </div>
+                          <span className={`text-xs font-mono ${t.gpsCompleteness >= 90 ? "text-emerald-400" : t.gpsCompleteness >= 75 ? "text-amber-400" : "text-destructive"}`}>{t.gpsCompleteness}%</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs text-emerald-400 pr-6">{formatNumber(t.nemisLinked)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* County coverage */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />Registry Coverage by County</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">County</TableHead>
+                  <TableHead className="text-right">Total Schools</TableHead>
+                  <TableHead className="text-right">Registered</TableHead>
+                  <TableHead className="text-right">GPS Complete</TableHead>
+                  <TableHead className="pr-6">Registry Score</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(moeRegCounty ?? []).map((c: any) => (
+                    <TableRow key={c.county}>
+                      <TableCell className="pl-6 font-medium text-xs">{c.county}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.total)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.registered)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.gpsComplete)}</TableCell>
+                      <TableCell className="pr-6">
+                        <div className="flex items-center gap-2">
+                          <div className="w-20 h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full ${c.registryScore >= 95 ? "bg-emerald-500" : c.registryScore >= 80 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${c.registryScore}%` }} />
+                          </div>
+                          <span className={`text-xs font-mono ${c.registryScore >= 95 ? "text-emerald-400" : c.registryScore >= 80 ? "text-amber-400" : "text-destructive"}`}>{c.registryScore}%</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Anomalies */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" />Registry Integrity Issues</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {(moeRegAnomalies ?? []).map((a: any, i: number) => (
+                <div key={i} className={`flex items-start gap-3 p-3 rounded border ${a.severity === "critical" ? "bg-destructive/10 border-destructive/30" : a.severity === "high" ? "bg-amber-500/10 border-amber-500/30" : "bg-muted/20 border-border/30"}`}>
+                  <div className={`shrink-0 font-bold font-mono text-sm w-8 text-right ${a.severity === "critical" ? "text-destructive" : a.severity === "high" ? "text-amber-400" : "text-muted-foreground"}`}>{a.count}</div>
+                  <div className="min-w-0">
+                    <div className={`text-xs font-medium ${a.severity === "critical" ? "text-destructive" : a.severity === "high" ? "text-amber-400" : "text-foreground"}`}>{a.type}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{a.action}</div>
+                  </div>
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase shrink-0 ${a.severity === "critical" ? "bg-destructive/15 border-destructive/30 text-destructive" : a.severity === "high" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" : "bg-muted/30 border-border/40 text-muted-foreground"}`}>{a.severity}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ─── KNBS / KIPPRA ─── */}
+        <TabsContent value="knbs" className="space-y-4">
+          {knbsConn && (
+            <div className="border border-emerald-500/40 bg-emerald-500/10 rounded-lg p-4 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <BarChart2 className="h-4 w-4 text-emerald-400" />
+                    <span className="font-semibold">{knbsConn.system}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase bg-emerald-500/20 border-emerald-500/30 text-emerald-400">CONNECTED</span>
+                  </div>
+                  <p className="text-xs font-mono text-muted-foreground">KNBS: {knbsConn.knbsEndpoint} · KIPPRA: {knbsConn.kippraEndpoint}</p>
+                  <p className="text-xs text-muted-foreground mt-1">KNBS Auth: {knbsConn.authMethodKnbs} · KIPPRA Auth: {knbsConn.authMethodKippra} · API key expires: {knbsConn.apiKeyExpiry}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-2xl font-bold text-emerald-400 font-mono">{knbsConn.health}%</div>
+                  <div className="text-[10px] text-muted-foreground">Health</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                {[
+                  { label: "Last Sync", value: new Date(knbsConn.lastSync).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" }) },
+                  { label: "Next Sync", value: knbsConn.nextSync },
+                  { label: "30d Uptime", value: `${knbsConn.uptime30d}%` },
+                ].map(s => (
+                  <div key={s.label} className="bg-muted/20 rounded px-3 py-2">
+                    <div className="text-[10px] text-muted-foreground">{s.label}</div>
+                    <div className="text-sm font-bold font-mono">{s.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Labour market */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><BarChart2 className="h-4 w-4 text-primary" />Labour Market by Sector — KNBS Q3 2024</CardTitle>
+              <CardDescription className="text-xs">Employed, unemployed, absorption rate, and average salary by economic sector</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Sector</TableHead>
+                  <TableHead className="text-right">Employed</TableHead>
+                  <TableHead className="text-right">Unemployed</TableHead>
+                  <TableHead className="text-right">Absorption</TableHead>
+                  <TableHead className="text-right">Avg Salary</TableHead>
+                  <TableHead className="pr-6">Demand</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(knbsLabour ?? []).sort((a: any, b: any) => b.absorptionRate - a.absorptionRate).map((s: any) => (
+                    <TableRow key={s.sector}>
+                      <TableCell className="pl-6 font-medium text-xs">{s.sector}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(s.employed)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs text-destructive">{formatNumber(s.unemployed)}</TableCell>
+                      <TableCell className={`text-right font-mono text-xs ${s.absorptionRate >= 90 ? "text-emerald-400" : s.absorptionRate >= 80 ? "text-amber-400" : "text-destructive"}`}>{s.absorptionRate}%</TableCell>
+                      <TableCell className="text-right font-mono text-xs">KES {formatNumber(s.avgSalaryKES)}</TableCell>
+                      <TableCell className="pr-6">
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${
+                          s.demand === "critical" ? "bg-rose-500/15 border-rose-500/30 text-rose-400" :
+                          s.demand === "high" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                          s.demand === "medium" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+                          "bg-muted/30 border-border/40 text-muted-foreground"
+                        }`}>{s.demand}</span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Skills gap */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" />Skills Gap Analysis — Demand vs Supply Index</CardTitle>
+              <CardDescription className="text-xs">Demand score vs supply score (0–100) — gap = unmet demand. Red = oversupply.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {(knbsSkills ?? []).sort((a: any, b: any) => b.gapScore - a.gapScore).map((sk: any) => (
+                <div key={sk.skill}>
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-medium">{sk.skill}</span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${
+                        sk.urgency === "critical" ? "bg-rose-500/15 border-rose-500/30 text-rose-400" :
+                        sk.urgency === "high" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+                        sk.urgency === "oversupply" ? "bg-muted/30 border-border/40 text-muted-foreground" :
+                        "bg-primary/15 border-primary/30 text-primary"
+                      }`}>{sk.urgency}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs shrink-0">
+                      <span className="text-muted-foreground">Linked: </span>
+                      <span className="font-mono text-primary">{sk.linkedProgram}</span>
+                      <span className={`font-bold font-mono ${sk.gapScore > 0 ? "text-destructive" : "text-muted-foreground"}`}>Gap: {sk.gapScore > 0 ? `+${sk.gapScore}` : sk.gapScore}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-muted-foreground w-12 shrink-0">Demand</span>
+                    <div className="flex-1 h-2 bg-muted/30 rounded-full overflow-hidden">
+                      <div className="h-full bg-primary rounded-full" style={{ width: `${sk.demandScore}%` }} />
+                    </div>
+                    <span className="text-[10px] font-mono w-8 text-right">{sk.demandScore}</span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-[10px] text-muted-foreground w-12 shrink-0">Supply</span>
+                    <div className="flex-1 h-2 bg-muted/30 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${sk.gapScore < 0 ? "bg-muted-foreground" : "bg-emerald-500"}`} style={{ width: `${sk.supplyScore}%` }} />
+                    </div>
+                    <span className="text-[10px] font-mono w-8 text-right">{sk.supplyScore}</span>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ─── GIS ─── */}
+        <TabsContent value="gis" className="space-y-4">
+          {gisConn && (
+            <div className="border border-emerald-500/40 bg-emerald-500/10 rounded-lg p-4 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <Map className="h-4 w-4 text-emerald-400" />
+                    <span className="font-semibold">{gisConn.system}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase bg-emerald-500/20 border-emerald-500/30 text-emerald-400">CONNECTED</span>
+                  </div>
+                  <p className="text-xs font-mono text-muted-foreground">IEBC: {gisConn.iebcEndpoint}</p>
+                  <p className="text-xs font-mono text-muted-foreground">KNBS GIS: {gisConn.knbsGisEndpoint}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Boundary Edition: {gisConn.boundaryEdition} · CRS: {gisConn.coordinateSystem}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-2xl font-bold text-emerald-400 font-mono">{gisConn.health}%</div>
+                  <div className="text-[10px] text-muted-foreground">Health</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                {[
+                  { label: "Last Sync", value: new Date(gisConn.lastSync).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" }) },
+                  { label: "Schedule", value: gisConn.schedule },
+                  { label: "30d Uptime", value: `${gisConn.uptime30d}%` },
+                  { label: "Local Projection", value: gisConn.projectionLocal },
+                ].map(s => (
+                  <div key={s.label} className="bg-muted/20 rounded px-3 py-2">
+                    <div className="text-[10px] text-muted-foreground">{s.label}</div>
+                    <div className="text-xs font-bold font-mono">{s.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Boundary coverage */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Map className="h-4 w-4 text-primary" />Boundary & School Coverage by Administrative Level</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Level</TableHead>
+                  <TableHead className="text-right">Total Units</TableHead>
+                  <TableHead className="text-right">Mapped</TableHead>
+                  <TableHead className="text-right">Schools Linked</TableHead>
+                  <TableHead>Link Coverage</TableHead>
+                  <TableHead className="pr-6 text-muted-foreground text-xs">Last Updated</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(gisCoverage ?? []).map((c: any) => (
+                    <TableRow key={c.level}>
+                      <TableCell className="pl-6 font-medium text-xs">{c.level}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.total)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.mapped)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.schoolsLinked)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-16 h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full ${c.pctLinked >= 99 ? "bg-emerald-500" : c.pctLinked >= 90 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${c.pctLinked}%` }} />
+                          </div>
+                          <span className={`text-xs font-mono ${c.pctLinked >= 99 ? "text-emerald-400" : c.pctLinked >= 90 ? "text-amber-400" : "text-destructive"}`}>{c.pctLinked}%</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground pr-6">{c.lastUpdated}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <div className="px-6 pt-2 space-y-1">
+                {(gisCoverage ?? []).filter((c: any) => c.note).map((c: any) => (
+                  <div key={c.level} className="text-[10px] text-muted-foreground"><span className="font-mono text-foreground">{c.level}:</span> {c.note}</div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* GIS datasets */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Database className="h-4 w-4 text-primary" />Geospatial Dataset Registry</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Dataset</TableHead>
+                  <TableHead>Version</TableHead>
+                  <TableHead className="text-right">File Size</TableHead>
+                  <TableHead className="text-right">Records</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="pr-6">Verified</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(gisDatasets ?? []).map((d: any) => (
+                    <TableRow key={d.dataset}>
+                      <TableCell className="pl-6 font-medium text-xs">{d.dataset}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{d.version}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{d.fileSize}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{d.records ? formatNumber(d.records) : "—"}</TableCell>
+                      <TableCell>
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${
+                          d.status === "current" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
+                          d.status === "partial" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
+                          "bg-muted/30 border-border/40 text-muted-foreground"
+                        }`}>{d.status}</span>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground pr-6">{d.lastVerified}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* School geo-mapping by county */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />School Geo-Mapping by County</CardTitle>
+              <CardDescription className="text-xs">Schools linked to ward-level GIS boundaries — highlighting ASAL coverage gaps</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">County</TableHead>
+                  <TableHead className="text-right">Total Schools</TableHead>
+                  <TableHead className="text-right">Geo-Linked</TableHead>
+                  <TableHead className="text-right">Wards Covered</TableHead>
+                  <TableHead className="pr-6">Mapping Coverage</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(gisSchoolMap ?? []).map((c: any) => (
+                    <TableRow key={c.county}>
+                      <TableCell className="pl-6 font-medium text-xs">{c.county}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.schools)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{formatNumber(c.geoLinked)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{c.wardCovered}</TableCell>
+                      <TableCell className="pr-6">
+                        <div className="flex items-center gap-2">
+                          <div className="w-20 h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full ${c.pct >= 98 ? "bg-emerald-500" : c.pct >= 85 ? "bg-amber-500" : "bg-destructive"}`}
+                              style={{ width: `${c.pct}%` }} />
+                          </div>
+                          <span className={`text-xs font-mono ${c.pct >= 98 ? "text-emerald-400" : c.pct >= 85 ? "text-amber-400" : "text-destructive"}`}>{c.pct}%</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </TabsContent>
 
       </Tabs>
