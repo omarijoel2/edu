@@ -43,7 +43,7 @@ A production-grade Education Intelligence platform for Kenya's Ministry of Educa
 | 07 | `/placement` | ✅ Complete | University Placement & Capacity Intelligence — 9 sections incl. multi-cycle trends, county equity, demand heatmap |
 | 08 | `/skills` | ✅ Complete | Skills Demand & Workforce Alignment — 9 sections: overview, gap, alignment, labour signals, output mapping, regional, forecast, scenarios, advisory |
 | 09 | `/equity` | ✅ Complete | Equity & Geographic Intelligence — 6 sections: overview, geographic coverage, gender parity, resource distribution, disparity detection, intervention targeting. 6 API endpoints with 18-county ASAL-inclusive dataset. |
-| 10 | `/executive` | 🔲 Stub | Executive Decision Support & Briefing |
+| 10 | `/executive` | ✅ Complete | Executive Decision Support & Briefing — 7 sections: overview, KPI layer (M01–M09), RAG alert feed, intelligence briefs, scenario workspace, cross-module synthesis, decision log with audit trail. 5 API endpoints. |
 | 11 | `/audit` | 🔲 Stub | Audit, Compliance & Investigation |
 
 ## M02 Attrition Tabs & Endpoints
