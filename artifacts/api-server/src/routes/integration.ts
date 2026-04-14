@@ -413,6 +413,89 @@ const tscNemisReconciliation = [
   { issue: "PTR > 60 in NEMIS but teacher count sourced from TSC shows adequate staffing", count: 88, severity: "medium", action: "Cross-check with physical head count — TSC data may reference undeployed approvals", status: "under_review" },
 ];
 
+// ─── NEMIS ────────────────────────────────────────────────────────────────────
+
+const nemisStatus = {
+  connectionName: "NEMIS Core API v4.6 (National Education Management Information System)",
+  endpoint: "https://nemis.education.go.ke/api/v4",
+  authMethod: "mTLS Certificate + API Gateway Token",
+  status: "connected",
+  lastSync: "2024-11-14T01:08:34Z",
+  nextScheduled: "Daily 01:00 EAT",
+  totalRecordsIngested: 1240000,
+  recordsRejected: 312,
+  dataFreshnessHours: 3,
+  qualityScore: 88.6,
+  pipelines: ["pip-001", "pip-002"],
+  fieldMapping: { sourceFields: 124, mappedFields: 121, unmapped: 3 },
+  schemaDrift: false,
+  schemaDriftFields: [],
+  lastError: null,
+  lastErrorDate: null,
+  modules: {
+    enrollment: { active: true, records: 8420000, lastUpdated: "2024-11-14" },
+    schoolRegistry: { active: true, records: 38400, lastUpdated: "2024-11-14" },
+    gradeTransitions: { active: true, records: 1240000, lastUpdated: "2024-11-14" },
+    staffRecords: { active: true, records: 312000, lastUpdated: "2024-11-13" },
+    examResults: { active: true, records: 2180000, lastUpdated: "2024-11-10" },
+    capitation: { active: false, records: 0, lastUpdated: null },
+  },
+  apiVersion: "4.6.2",
+  environment: "Production",
+  slaTarget: "180 min",
+  avgLatencyMs: 142000,
+};
+
+const nemisEnrollmentByCounty = [
+  { county: "Nairobi",   totalSchools: 2840, enrolledLearners: 1248000, publicSchools: 1820, privateSchools: 1020, genderRatio: 0.98, erpRate: 97.2, completionRate: 88.4, dataCompleteness: 98.4 },
+  { county: "Kiambu",   totalSchools: 2120, enrolledLearners: 824000,  publicSchools: 1640, privateSchools:  480, genderRatio: 0.99, erpRate: 96.8, completionRate: 87.2, dataCompleteness: 97.8 },
+  { county: "Mombasa",  totalSchools: 1180, enrolledLearners: 486000,  publicSchools:  880, privateSchools:  300, genderRatio: 0.97, erpRate: 94.2, completionRate: 82.6, dataCompleteness: 96.1 },
+  { county: "Nakuru",   totalSchools: 1840, enrolledLearners: 612000,  publicSchools: 1540, privateSchools:  300, genderRatio: 1.01, erpRate: 93.8, completionRate: 84.1, dataCompleteness: 95.8 },
+  { county: "Kisumu",   totalSchools: 1420, enrolledLearners: 524000,  publicSchools: 1180, privateSchools:  240, genderRatio: 1.02, erpRate: 91.4, completionRate: 80.8, dataCompleteness: 94.6 },
+  { county: "Machakos", totalSchools: 1640, enrolledLearners: 488000,  publicSchools: 1480, privateSchools:  160, genderRatio: 1.00, erpRate: 90.6, completionRate: 81.4, dataCompleteness: 94.2 },
+  { county: "Kakamega", totalSchools: 2080, enrolledLearners: 642000,  publicSchools: 1900, privateSchools:  180, genderRatio: 1.01, erpRate: 89.4, completionRate: 79.2, dataCompleteness: 93.8 },
+  { county: "Garissa",  totalSchools:  680, enrolledLearners: 184000,  publicSchools:  580, privateSchools:  100, genderRatio: 0.81, erpRate: 62.4, completionRate: 54.8, dataCompleteness: 82.4 },
+  { county: "Wajir",    totalSchools:  540, enrolledLearners: 148000,  publicSchools:  480, privateSchools:   60, genderRatio: 0.76, erpRate: 58.8, completionRate: 49.6, dataCompleteness: 79.8 },
+  { county: "Mandera",  totalSchools:  480, enrolledLearners: 128000,  publicSchools:  440, privateSchools:   40, genderRatio: 0.72, erpRate: 54.2, completionRate: 44.8, dataCompleteness: 77.4 },
+  { county: "Turkana",  totalSchools:  620, enrolledLearners: 162000,  publicSchools:  580, privateSchools:   40, genderRatio: 0.78, erpRate: 56.4, completionRate: 46.2, dataCompleteness: 78.6 },
+  { county: "Samburu",  totalSchools:  280, enrolledLearners:  68000,  publicSchools:  262, privateSchools:   18, genderRatio: 0.74, erpRate: 51.8, completionRate: 41.4, dataCompleteness: 74.2 },
+];
+
+const nemisDataQuality = [
+  { dimension: "Enrollment completeness",        score: 94.2, trend: "stable",    description: "Proportion of learner records with all mandatory fields populated", affected: "ASAL counties — 12,400 records with missing subcounty codes" },
+  { dimension: "School registry accuracy",       score: 91.8, trend: "improving", description: "NEMIS school records validated against physical registry (GPS + MoE database)", affected: "214 schools with unverified GPS coordinates" },
+  { dimension: "Grade transition consistency",   score: 88.4, trend: "stable",    description: "Learners correctly advanced through grade levels year-on-year", affected: "1,840 records with grade anomalies (skipped or repeated without record)" },
+  { dimension: "Gender data completeness",       score: 97.6, trend: "stable",    description: "Proportion of learner records with gender field populated", affected: "124 records missing gender field" },
+  { dimension: "NEMIS-ID uniqueness",            score: 99.1, trend: "stable",    description: "Uniqueness check on NEMIS learner identifier", affected: "2,184 potential duplicates flagged for review" },
+  { dimension: "Staff record linkage",           score: 84.8, trend: "degrading", description: "Proportion of school records where NEMIS staff matches TSC deployment list", affected: "4,460 staff records unmatched (schema drift in TSC feed)" },
+  { dimension: "Capitation module availability", score: 0.0,  trend: "degrading", description: "Capitation sub-module currently inactive — data sourced from IFMIS directly", affected: "Module disabled pending API upgrade agreement (NEMIS v5.0)" },
+  { dimension: "Exam result linkage",            score: 89.4, trend: "improving", description: "NEMIS learner records successfully linked to KNEC exam result entries", affected: "11,240 learners without matched KNEC entry (ASAL absenteeism)" },
+];
+
+const nemisSchoolRegistry = [
+  { issue: "Schools in NEMIS with no GPS coordinates on file",                        count: 214,  severity: "high",     status: "open",         action: "Field verification required — cannot confirm physical existence" },
+  { issue: "Schools in NEMIS registry absent from Ministry of Education official list", count:  88,  severity: "critical", status: "under_review",  action: "Cross-reference with county education offices — possible ghost school risk" },
+  { issue: "Schools with NEMIS code but no TSC teacher deployment record",             count: 1840, severity: "high",     status: "investigating", action: "Verify against TSC station records and KNEC exam participation" },
+  { issue: "Duplicate school NEMIS codes detected (same code, different institution)", count:  42,  severity: "critical", status: "resolved",      action: "Deduplicated — 42 codes reassigned with new unique identifiers" },
+  { issue: "Schools with enrollment data but no capitation disbursement record",       count: 628,  severity: "medium",   status: "under_review",  action: "Verify against IFMIS — possible underfunding or code mismatch" },
+  { issue: "Schools reporting enrollment but zero exam entries for 2+ consecutive years", count: 184, severity: "high",  status: "investigating", action: "Cross-reference with ghost detection module — flagged for field audit" },
+];
+
+const nemisPipelines = [
+  { name: "Enrollment Daily Snapshot", schedule: "Daily 01:00 EAT", status: "success", lastRun: "2024-11-14T01:08:34Z", records: 1240000, failed: 312, latency: "2m 22s" },
+  { name: "School Registry Weekly", schedule: "Weekly Mon 02:00 EAT", status: "success", lastRun: "2024-11-11T02:14:10Z", records: 38400, failed: 0, latency: "0m 44s" },
+  { name: "Grade Transition Cohort", schedule: "Weekly Mon 03:00 EAT", status: "success", lastRun: "2024-11-11T03:22:11Z", records: 420000, failed: 0, latency: "1m 28s" },
+  { name: "Staff Records Sync", schedule: "Daily 03:30 EAT", status: "warning", lastRun: "2024-11-13T03:34:44Z", records: 312000, failed: 4460, latency: "1m 07s" },
+  { name: "Exam Results Annual Load", schedule: "Post-KNEC release", status: "success", lastRun: "2024-11-10T08:20:00Z", records: 2180000, failed: 11240, latency: "14m 12s" },
+  { name: "Capitation Module", schedule: "Disabled", status: "disabled", lastRun: null, records: 0, failed: 0, latency: "—" },
+];
+
+router.get("/nemis/status", (_req, res) => res.json(nemisStatus));
+router.get("/nemis/enrollment-by-county", (_req, res) => res.json(nemisEnrollmentByCounty));
+router.get("/nemis/data-quality", (_req, res) => res.json(nemisDataQuality));
+router.get("/nemis/school-registry", (_req, res) => res.json(nemisSchoolRegistry));
+router.get("/nemis/pipelines", (_req, res) => res.json(nemisPipelines));
+
 router.get("/kuccps/status", (_req, res) => res.json(kuccpsStatus));
 router.get("/kuccps/placement-by-county", (_req, res) => res.json(kuccpsPlacementByCounty));
 router.get("/kuccps/programs", (_req, res) => res.json(kuccpsPrograms));

@@ -269,6 +269,7 @@ const modules: ModuleDef[] = [
       { id: "pipelines",  label: "Pipeline Monitor",   icon: Workflow },
       { id: "catalog",    label: "Data Catalog",       icon: BookMarked },
       { id: "quality",    label: "Quality Dashboard",  icon: BarChart4 },
+      { id: "nemis",      label: "NEMIS Link",         icon: Database },
       { id: "kuccps",     label: "KUCCPS Link",        icon: GraduationCap },
       { id: "tsc",        label: "TSC Link",           icon: UserCheck },
     ],

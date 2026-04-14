@@ -122,6 +122,27 @@ export default function Integration() {
     queryFn: () => fetch(`${BASE}/api/integration/quality`).then(r => r.json()),
   });
 
+  const { data: nemisConn, isLoading: loadingNemisConn } = useQuery<any>({
+    queryKey: ["nemis-status"],
+    queryFn: () => fetch(`${BASE}/api/integration/nemis/status`).then(r => r.json()),
+  });
+  const { data: nemisCounty, isLoading: loadingNemisCounty } = useQuery<any[]>({
+    queryKey: ["nemis-county"],
+    queryFn: () => fetch(`${BASE}/api/integration/nemis/enrollment-by-county`).then(r => r.json()),
+  });
+  const { data: nemisQuality, isLoading: loadingNemisQuality } = useQuery<any[]>({
+    queryKey: ["nemis-quality"],
+    queryFn: () => fetch(`${BASE}/api/integration/nemis/data-quality`).then(r => r.json()),
+  });
+  const { data: nemisRegistry, isLoading: loadingNemisRegistry } = useQuery<any[]>({
+    queryKey: ["nemis-registry"],
+    queryFn: () => fetch(`${BASE}/api/integration/nemis/school-registry`).then(r => r.json()),
+  });
+  const { data: nemisPipelines, isLoading: loadingNemisPipelines } = useQuery<any[]>({
+    queryKey: ["nemis-pipelines"],
+    queryFn: () => fetch(`${BASE}/api/integration/nemis/pipelines`).then(r => r.json()),
+  });
+
   const { data: kuccpsConn, isLoading: loadingKuccpsConn } = useQuery<any>({
     queryKey: ["kuccps-status"],
     queryFn: () => fetch(`${BASE}/api/integration/kuccps/status`).then(r => r.json()),
@@ -169,6 +190,7 @@ export default function Integration() {
     "pipelines": { title: "Pipeline Monitor",               description: "Real-time status of all ingestion and transformation jobs — schedule, latency, SLA compliance, and rerun controls." },
     "catalog":   { title: "Data Catalog",                   description: "Browsable registry of all canonical datasets with field definitions, lineage, ownership, and refresh schedules." },
     "quality":   { title: "Quality Dashboard",              description: "Completeness, accuracy, timeliness, and consistency scores per dataset — with issue lists and trend indicators." },
+    "nemis":     { title: "NEMIS Integration Link",         description: "Primary data source — National Education Management Information System. Live enrollment data, school registry validation, data quality scoring, and pipeline health across all 6 NEMIS sub-modules." },
     "kuccps":    { title: "KUCCPS Integration Link",        description: "Live data feed from the Kenya Universities & Colleges Central Placement Service — placement cycle analytics, county equity, program demand, and NEMIS reconciliation." },
     "tsc":       { title: "TSC Integration Link",           description: "Live connection to the Teachers Service Commission HRMS — deployment gaps by county, subject shortfalls, schema drift alerts, and NEMIS cross-system reconciliation." },
   };
@@ -573,6 +595,253 @@ export default function Integration() {
               </div>
             </div>
           )}
+        </TabsContent>
+
+        {/* ─── NEMIS ─── */}
+        <TabsContent value="nemis" className="space-y-4">
+          {/* Connection Health Banner */}
+          {loadingNemisConn ? <Skeleton className="h-28 w-full" /> : nemisConn && (
+            <Card className="border-l-4 border-l-emerald-500">
+              <CardContent className="pt-4 pb-4">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <Wifi className="h-4 w-4 text-emerald-400" />
+                      <span className="font-semibold text-sm">{nemisConn.connectionName}</span>
+                      <Badge variant="outline" className="text-[10px] font-mono text-emerald-400 border-emerald-500/30">CONNECTED</Badge>
+                      <Badge variant="outline" className="text-[10px] font-mono text-muted-foreground border-border">{nemisConn.environment}</Badge>
+                      <Badge variant="outline" className="text-[10px] font-mono text-primary border-primary/30">API {nemisConn.apiVersion}</Badge>
+                    </div>
+                    <div className="text-xs font-mono text-muted-foreground">{nemisConn.endpoint}</div>
+                    <div className="text-[10px] text-muted-foreground mt-1 flex items-center gap-4 flex-wrap">
+                      <span>Auth: <span className="text-primary">{nemisConn.authMethod}</span></span>
+                      <span>Last sync: <span className="text-primary font-mono">{new Date(nemisConn.lastSync).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span></span>
+                      <span>Next: <span className="text-muted-foreground">{nemisConn.nextScheduled}</span></span>
+                      <span>Freshness: <span className="text-emerald-400 font-mono">{nemisConn.dataFreshnessHours}h</span></span>
+                    </div>
+                  </div>
+                  <div className="shrink-0 flex flex-col items-end gap-1">
+                    <div className="text-[10px] text-muted-foreground">Quality: <span className="text-primary font-mono">{nemisConn.qualityScore}%</span></div>
+                    <div className="text-[10px] text-muted-foreground">Fields mapped: <span className="text-primary font-mono">{nemisConn.fieldMapping.mappedFields}/{nemisConn.fieldMapping.sourceFields}</span></div>
+                    <div className="text-[10px] text-muted-foreground">Unmapped: <span className={nemisConn.fieldMapping.unmapped > 0 ? "text-amber-400 font-mono" : "text-emerald-400 font-mono"}>{nemisConn.fieldMapping.unmapped}</span></div>
+                    <div className="text-[10px] text-muted-foreground">Schema drift: <span className="text-emerald-400">None</span></div>
+                  </div>
+                </div>
+                {/* Feed stats */}
+                <div className="grid grid-cols-4 gap-2 mt-3">
+                  {[
+                    { label: "Records Ingested (Today)", value: formatNumber(nemisConn.totalRecordsIngested), cls: "" },
+                    { label: "Rejected",     value: formatNumber(nemisConn.recordsRejected), cls: "text-amber-400" },
+                    { label: "Total Enrolled (National)", value: formatNumber(nemisConn.modules.enrollment.records), cls: "text-primary" },
+                    { label: "Schools in Registry",  value: formatNumber(nemisConn.modules.schoolRegistry.records), cls: "" },
+                  ].map(m => (
+                    <div key={m.label} className="bg-secondary/30 rounded p-2">
+                      <div className="text-[10px] text-muted-foreground">{m.label}</div>
+                      <div className={`font-mono text-xs font-semibold ${m.cls}`}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+                {/* Sub-module status */}
+                <div className="mt-3">
+                  <div className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider mb-1.5">Sub-module Status</div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(nemisConn.modules).map(([key, mod]: [string, any]) => (
+                      <div key={key} className={`flex items-center gap-1.5 text-[10px] px-2 py-1 rounded border ${mod.active ? "border-emerald-500/30 bg-emerald-500/5" : "border-destructive/30 bg-destructive/5"}`}>
+                        {mod.active ? <CheckCircle2 className="h-3 w-3 text-emerald-400" /> : <XCircle className="h-3 w-3 text-destructive" />}
+                        <span className="capitalize">{key.replace(/([A-Z])/g, " $1").trim()}</span>
+                        {mod.records > 0 && <span className="font-mono text-muted-foreground">{formatNumber(mod.records)}</span>}
+                        {!mod.active && <span className="text-destructive font-mono">DISABLED</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* NEMIS Pipeline Status */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Workflow className="h-4 w-4 text-primary" />NEMIS Ingestion Pipelines</CardTitle>
+              <CardDescription className="text-xs">Status of all 6 NEMIS sub-pipelines — schedule, last run, record counts</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead className="pl-6">Pipeline</TableHead>
+                  <TableHead>Schedule</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Records</TableHead>
+                  <TableHead className="text-right">Failed</TableHead>
+                  <TableHead className="text-right">Latency</TableHead>
+                  <TableHead className="pr-6 text-right">Last Run</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {loadingNemisPipelines ? Array(6).fill(0).map((_, i) => (
+                    <TableRow key={i}><TableCell colSpan={7}><Skeleton className="h-5 w-full" /></TableCell></TableRow>
+                  )) : nemisPipelines?.map(p => {
+                    const statusMap: Record<string, { cls: string; label: string }> = {
+                      success:  { cls: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10", label: "SUCCESS" },
+                      warning:  { cls: "text-amber-400 border-amber-500/30 bg-amber-500/10",       label: "WARNING" },
+                      disabled: { cls: "text-muted-foreground border-border bg-secondary",         label: "DISABLED" },
+                    };
+                    const s = statusMap[p.status] ?? statusMap.disabled;
+                    return (
+                      <TableRow key={p.name} className={p.status === "disabled" ? "opacity-50" : p.status === "warning" ? "bg-amber-500/5" : ""}>
+                        <TableCell className="pl-6 font-medium text-xs">{p.name}</TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">{p.schedule}</TableCell>
+                        <TableCell><Badge variant="outline" className={`text-[10px] font-mono ${s.cls}`}>{s.label}</Badge></TableCell>
+                        <TableCell className="text-right font-mono text-xs">{p.records > 0 ? formatNumber(p.records) : "—"}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">
+                          {p.failed > 0 ? <span className="text-destructive">{formatNumber(p.failed)}</span> : <span className="text-muted-foreground">—</span>}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-muted-foreground">{p.latency}</TableCell>
+                        <TableCell className="pr-6 text-right font-mono text-xs text-muted-foreground">
+                          {p.lastRun ? new Date(p.lastRun).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" }) : "—"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Data Quality + Enrollment Table */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Data Quality Dimensions */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><BarChart4 className="h-4 w-4 text-primary" />NEMIS Data Quality Dimensions</CardTitle>
+                <CardDescription className="text-xs">8 quality dimensions — score, trend, and affected records</CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2.5">
+                {loadingNemisQuality ? Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-10 w-full" />) :
+                nemisQuality?.map((q, i) => {
+                  const color = q.score >= 90 ? "bg-emerald-500" : q.score >= 75 ? "bg-amber-500" : q.score > 0 ? "bg-destructive" : "bg-muted";
+                  const textColor = q.score >= 90 ? "text-emerald-400" : q.score >= 75 ? "text-amber-400" : q.score > 0 ? "text-destructive" : "text-muted-foreground";
+                  return (
+                    <div key={i}>
+                      <div className="flex items-center justify-between mb-0.5">
+                        <span className="text-xs font-medium">{q.dimension}</span>
+                        <div className="flex items-center gap-1.5">
+                          <TrendIcon trend={q.trend} />
+                          <span className={`font-mono text-xs ${textColor}`}>{q.score > 0 ? `${q.score}%` : "N/A"}</span>
+                        </div>
+                      </div>
+                      <div className="w-full h-1 bg-secondary rounded-full overflow-hidden mb-0.5">
+                        <div className={`h-full ${color} rounded-full`} style={{ width: `${q.score}%` }} />
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">{q.affected}</div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            {/* School Registry Issues */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><AlertCircle className="h-4 w-4 text-amber-500" />School Registry Integrity Issues</CardTitle>
+                <CardDescription className="text-xs">Cross-validation of NEMIS school records against MoE registry and physical verification</CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2">
+                {loadingNemisRegistry ? Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 w-full" />) :
+                nemisRegistry?.map((r, i) => {
+                  const sevColor = r.severity === "critical" ? "border-l-destructive bg-destructive/5"
+                    : r.severity === "high" ? "border-l-orange-500 bg-orange-500/5"
+                    : r.severity === "medium" ? "border-l-amber-500 bg-amber-500/5"
+                    : "border-l-blue-500/50 bg-blue-500/5";
+                  const statusColor = r.status === "resolved" ? "text-emerald-400" : r.status === "open" ? "text-destructive" : r.status === "investigating" ? "text-amber-400" : "text-blue-400";
+                  return (
+                    <div key={i} className={`border-l-4 rounded-r p-2.5 ${sevColor}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <div className="text-xs mb-0.5">{r.issue}</div>
+                          <div className="text-[10px] text-muted-foreground leading-relaxed">{r.action}</div>
+                        </div>
+                        <div className="shrink-0 flex flex-col items-end gap-1">
+                          <span className="font-mono text-xs text-destructive">{formatNumber(r.count)}</span>
+                          <span className={`text-[10px] font-mono uppercase ${statusColor}`}>{r.status.replace(/_/g, " ")}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Enrollment by County */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />Enrollment Coverage by County — NEMIS Data</CardTitle>
+              <CardDescription className="text-xs">Schools, enrolled learners, ERP rates, completion rates, gender parity, and data completeness per county</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">County</TableHead>
+                    <TableHead className="text-right">Schools</TableHead>
+                    <TableHead className="text-right">Enrolled</TableHead>
+                    <TableHead>ERP Rate</TableHead>
+                    <TableHead>Completion</TableHead>
+                    <TableHead>Gender Parity</TableHead>
+                    <TableHead>Completeness</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {loadingNemisCounty ? Array(6).fill(0).map((_, i) => (
+                      <TableRow key={i}><TableCell colSpan={7}><Skeleton className="h-5 w-full" /></TableCell></TableRow>
+                    )) : nemisCounty?.map(c => {
+                      const lowErp = c.erpRate < 70;
+                      const parityWarning = c.genderRatio < 0.85;
+                      return (
+                        <TableRow key={c.county} className={lowErp ? "bg-destructive/5" : ""}>
+                          <TableCell className="pl-6 font-medium text-xs">{c.county}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{formatNumber(c.totalSchools)}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{formatNumber(c.enrolledLearners)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${c.erpRate >= 90 ? "bg-emerald-500" : c.erpRate >= 70 ? "bg-amber-500" : "bg-destructive"}`}
+                                  style={{ width: `${c.erpRate}%` }} />
+                              </div>
+                              <span className={`font-mono text-xs ${c.erpRate >= 90 ? "text-emerald-400" : c.erpRate >= 70 ? "text-amber-400" : "text-destructive"}`}>{c.erpRate}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${c.completionRate >= 80 ? "bg-emerald-500" : c.completionRate >= 60 ? "bg-amber-500" : "bg-destructive"}`}
+                                  style={{ width: `${c.completionRate}%` }} />
+                              </div>
+                              <span className={`font-mono text-xs ${c.completionRate >= 80 ? "text-emerald-400" : c.completionRate >= 60 ? "text-amber-400" : "text-destructive"}`}>{c.completionRate}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className={`font-mono text-xs ${parityWarning ? "text-destructive" : "text-muted-foreground"}`}>
+                              {c.genderRatio.toFixed(2)} GPI
+                            </span>
+                            {parityWarning && <Badge variant="outline" className="ml-1 text-[10px] text-destructive border-destructive/30">LOW</Badge>}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${c.dataCompleteness >= 95 ? "bg-emerald-500" : c.dataCompleteness >= 85 ? "bg-amber-500" : "bg-destructive"}`}
+                                  style={{ width: `${c.dataCompleteness}%` }} />
+                              </div>
+                              <span className={`font-mono text-xs ${c.dataCompleteness >= 95 ? "text-emerald-400" : c.dataCompleteness >= 85 ? "text-amber-400" : "text-destructive"}`}>{c.dataCompleteness}%</span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* ─── KUCCPS ─── */}
