@@ -6,10 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./acknowledgeWarningRequest";
+export * from "./acknowledgeWarningRequestInterventionType";
 export * from "./alert";
 export * from "./alertSeverity";
 export * from "./attritionHotspot";
 export * from "./attritionHotspotRiskLevel";
+export * from "./attritionStats";
+export * from "./attritionTrendPoint";
 export * from "./auditCase";
 export * from "./auditCaseSeverity";
 export * from "./auditCaseStatus";
@@ -58,6 +62,8 @@ export * from "./executiveDecisionImplementationStatus";
 export * from "./fundingRecord";
 export * from "./fundingRecordRiskLevel";
 export * from "./fundingStats";
+export * from "./funnelStage";
+export * from "./genderBreakdown";
 export * from "./genderParityEntry";
 export * from "./genderParityEntryTrend";
 export * from "./getAuditCasesParams";
@@ -97,6 +103,7 @@ export * from "./reconciliationDiscrepancyStatus";
 export * from "./reconciliationStats";
 export * from "./resolveDuplicateRequest";
 export * from "./resolveDuplicateRequestResolution";
+export * from "./schoolRiskScore";
 export * from "./skillsAlignmentEntry";
 export * from "./skillsAlignmentEntryAlignmentStatus";
 export * from "./skillsAlignmentEntryTrend";

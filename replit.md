@@ -32,19 +32,33 @@ A production-grade Education Intelligence platform for Kenya's Ministry of Educa
 
 ## Intelligence Modules
 
-| Module | Route | Description |
-|--------|-------|-------------|
-| 01 | `/enrollment` | Enrollment Integrity & Validation |
-| 02 | `/attrition` | Attrition & Transition Intelligence |
-| 03 | `/capacity` | Capacity Utilization & Infrastructure |
-| 04 | `/ghost` | Ghost School & Learner Detection |
-| 05 | `/funding` | Capitation & Funding Alignment |
-| 06 | `/reconciliation` | Cross-System Reconciliation Engine |
-| 07 | `/placement` | University Placement & Capacity Intelligence |
-| 08 | `/skills` | Skills Demand & Workforce Alignment |
-| 09 | `/equity` | Equity & Geographic Intelligence |
-| 10 | `/executive` | Executive Decision Support & Briefing |
-| 11 | `/audit` | Audit, Compliance & Investigation |
+| Module | Route | Status | Description |
+|--------|-------|--------|-------------|
+| 01 | `/enrollment` | ✅ Complete | Enrollment Integrity & Validation — 7-tab UI, full CRUD |
+| 02 | `/attrition` | ✅ Complete | Attrition & Transition Intelligence — 7-tab UI, full CRUD |
+| 03 | `/capacity` | 🔲 Stub | Capacity Utilization & Infrastructure |
+| 04 | `/ghost` | 🔲 Stub | Ghost School & Learner Detection |
+| 05 | `/funding` | 🔲 Stub | Capitation & Funding Alignment |
+| 06 | `/reconciliation` | 🔲 Stub | Cross-System Reconciliation Engine |
+| 07 | `/placement` | 🔲 Stub | University Placement & Capacity Intelligence |
+| 08 | `/skills` | 🔲 Stub | Skills Demand & Workforce Alignment |
+| 09 | `/equity` | 🔲 Stub | Equity & Geographic Intelligence |
+| 10 | `/executive` | 🔲 Stub | Executive Decision Support & Briefing |
+| 11 | `/audit` | 🔲 Stub | Audit, Compliance & Investigation |
+
+## M02 Attrition Tabs & Endpoints
+- Overview: Funnel chart (SVG trapezoid), Retention Trend, Top Hotspots
+- Cohort Tracker: 15 cohorts with filterable level (P→JSS→Sec→Tert)
+- Transition Rates: 28 records with deviation bars vs national average
+- Hotspots: 12 risk regions with cause analysis
+- Early Warnings: 8 schools + PATCH /api/attrition/early-warnings/:id/acknowledge (mutate)
+- Gender Analysis: 13 GPI records with retention breakdown by gender
+- School Risk Scores: 12 schools with risk tier, trend, intervention status
+
+## Hook Naming Convention
+- Orval generates: `useGetAttritionStats`, `useGetAttritionFunnel`, `useAcknowledgeEarlyWarning`
+- Import from: `@workspace/api-client-react`
+- After adding new endpoints: run codegen, then `cd lib/api-client-react && npx tsc -p tsconfig.json` to rebuild declarations
 
 ## Key Commands
 

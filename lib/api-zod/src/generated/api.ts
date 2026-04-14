@@ -485,6 +485,125 @@ export const GetEarlyWarningsResponseItem = zod.object({
 export const GetEarlyWarningsResponse = zod.array(GetEarlyWarningsResponseItem);
 
 /**
+ * @summary Get attrition module KPI summary
+ */
+export const GetAttritionStatsResponse = zod.object({
+  nationalRetentionRate: zod.number(),
+  nationalDropoutRate: zod.number(),
+  atRiskLearners: zod.number(),
+  schoolsFlagged: zod.number(),
+  primaryToJssRate: zod.number(),
+  jssToSecondaryRate: zod.number(),
+  secondaryToTertiaryRate: zod.number(),
+  genderParityIndex: zod.number(),
+  lastUpdated: zod.string().optional(),
+});
+
+/**
+ * @summary Get attrition broken down by gender
+ */
+export const GetAttritionGenderBreakdownResponseItem = zod.object({
+  id: zod.string(),
+  level: zod.string(),
+  county: zod.string(),
+  maleCount: zod.number(),
+  femaleCount: zod.number(),
+  maleAttritionRate: zod.number(),
+  femaleAttritionRate: zod.number(),
+  gpi: zod.number(),
+  year: zod.number(),
+});
+export const GetAttritionGenderBreakdownResponse = zod.array(
+  GetAttritionGenderBreakdownResponseItem,
+);
+
+/**
+ * @summary Get per-school attrition risk scores
+ */
+export const GetAttritionSchoolRiskResponseItem = zod.object({
+  id: zod.string(),
+  schoolName: zod.string(),
+  nemisCode: zod.string().optional(),
+  county: zod.string(),
+  subcounty: zod.string().optional(),
+  schoolType: zod.string().optional(),
+  level: zod.string().optional(),
+  riskScore: zod.number(),
+  riskTier: zod.string(),
+  attritionRate: zod.number(),
+  enrollmentTrend: zod.string().optional(),
+  genderRisk: zod.string().optional(),
+  interventionStatus: zod.string().optional(),
+  primaryRiskFactor: zod.string().optional(),
+});
+export const GetAttritionSchoolRiskResponse = zod.array(
+  GetAttritionSchoolRiskResponseItem,
+);
+
+/**
+ * @summary Get national dropout funnel data across education levels
+ */
+export const GetAttritionFunnelResponseItem = zod.object({
+  stage: zod.string(),
+  level: zod.string(),
+  count: zod.number(),
+  previousCount: zod.number().optional(),
+  dropoutCount: zod.number(),
+  dropoutRate: zod.number(),
+  year: zod.number(),
+});
+export const GetAttritionFunnelResponse = zod.array(
+  GetAttritionFunnelResponseItem,
+);
+
+/**
+ * @summary Get national attrition trend over years
+ */
+export const GetAttritionTrendResponseItem = zod.object({
+  year: zod.number(),
+  primaryRetention: zod.number(),
+  jssRetention: zod.number(),
+  secondaryRetention: zod.number(),
+  nationalAttritionRate: zod.number(),
+  atRiskLearners: zod.number(),
+});
+export const GetAttritionTrendResponse = zod.array(
+  GetAttritionTrendResponseItem,
+);
+
+/**
+ * @summary Acknowledge an early warning and log action taken
+ */
+export const AcknowledgeEarlyWarningParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AcknowledgeEarlyWarningBody = zod.object({
+  actionTaken: zod.string(),
+  acknowledgedBy: zod.string().optional(),
+  interventionType: zod.enum([
+    "social-worker",
+    "bursary",
+    "community-engagement",
+    "school-feeding",
+    "mentorship",
+    "other",
+  ]),
+  notes: zod.string().optional(),
+});
+
+export const AcknowledgeEarlyWarningResponse = zod.object({
+  id: zod.string(),
+  schoolName: zod.string(),
+  county: zod.string(),
+  warningType: zod.string(),
+  riskScore: zod.number(),
+  affectedLearners: zod.number(),
+  recommendedAction: zod.string(),
+  flaggedDate: zod.string(),
+});
+
+/**
  * @summary Get capacity utilization by institution
  */
 export const GetCapacityUtilizationResponseItem = zod.object({

@@ -479,6 +479,85 @@ export interface EarlyWarning {
   flaggedDate: string;
 }
 
+export interface AttritionStats {
+  nationalRetentionRate: number;
+  nationalDropoutRate: number;
+  atRiskLearners: number;
+  schoolsFlagged: number;
+  primaryToJssRate: number;
+  jssToSecondaryRate: number;
+  secondaryToTertiaryRate: number;
+  genderParityIndex: number;
+  lastUpdated?: string;
+}
+
+export interface GenderBreakdown {
+  id: string;
+  level: string;
+  county: string;
+  maleCount: number;
+  femaleCount: number;
+  maleAttritionRate: number;
+  femaleAttritionRate: number;
+  gpi: number;
+  year: number;
+}
+
+export interface SchoolRiskScore {
+  id: string;
+  schoolName: string;
+  nemisCode?: string;
+  county: string;
+  subcounty?: string;
+  schoolType?: string;
+  level?: string;
+  riskScore: number;
+  riskTier: string;
+  attritionRate: number;
+  enrollmentTrend?: string;
+  genderRisk?: string;
+  interventionStatus?: string;
+  primaryRiskFactor?: string;
+}
+
+export interface FunnelStage {
+  stage: string;
+  level: string;
+  count: number;
+  previousCount?: number;
+  dropoutCount: number;
+  dropoutRate: number;
+  year: number;
+}
+
+export interface AttritionTrendPoint {
+  year: number;
+  primaryRetention: number;
+  jssRetention: number;
+  secondaryRetention: number;
+  nationalAttritionRate: number;
+  atRiskLearners: number;
+}
+
+export type AcknowledgeWarningRequestInterventionType =
+  (typeof AcknowledgeWarningRequestInterventionType)[keyof typeof AcknowledgeWarningRequestInterventionType];
+
+export const AcknowledgeWarningRequestInterventionType = {
+  "social-worker": "social-worker",
+  bursary: "bursary",
+  "community-engagement": "community-engagement",
+  "school-feeding": "school-feeding",
+  mentorship: "mentorship",
+  other: "other",
+} as const;
+
+export interface AcknowledgeWarningRequest {
+  actionTaken: string;
+  acknowledgedBy?: string;
+  interventionType: AcknowledgeWarningRequestInterventionType;
+  notes?: string;
+}
+
 export type CapacityRecordStatus =
   (typeof CapacityRecordStatus)[keyof typeof CapacityRecordStatus];
 

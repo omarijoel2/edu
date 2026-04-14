@@ -478,6 +478,104 @@ paths:
                 items:
                   $ref: "#/components/schemas/EarlyWarning"
 
+  /attrition/stats:
+    get:
+      operationId: getAttritionStats
+      tags: [attrition]
+      summary: Get attrition module KPI summary
+      responses:
+        "200":
+          description: Attrition stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttritionStats"
+
+  /attrition/gender-breakdown:
+    get:
+      operationId: getAttritionGenderBreakdown
+      tags: [attrition]
+      summary: Get attrition broken down by gender
+      responses:
+        "200":
+          description: Gender breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenderBreakdown"
+
+  /attrition/school-risk:
+    get:
+      operationId: getAttritionSchoolRisk
+      tags: [attrition]
+      summary: Get per-school attrition risk scores
+      responses:
+        "200":
+          description: School risk scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SchoolRiskScore"
+
+  /attrition/funnel:
+    get:
+      operationId: getAttritionFunnel
+      tags: [attrition]
+      summary: Get national dropout funnel data across education levels
+      responses:
+        "200":
+          description: Funnel data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FunnelStage"
+
+  /attrition/trend:
+    get:
+      operationId: getAttritionTrend
+      tags: [attrition]
+      summary: Get national attrition trend over years
+      responses:
+        "200":
+          description: Trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttritionTrendPoint"
+
+  /attrition/early-warnings/{id}/acknowledge:
+    patch:
+      operationId: acknowledgeEarlyWarning
+      tags: [attrition]
+      summary: Acknowledge an early warning and log action taken
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcknowledgeWarningRequest"
+      responses:
+        "200":
+          description: Updated warning
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EarlyWarning"
+
   # Module 03 - Capacity
   /capacity/utilization:
     get:
@@ -1430,6 +1528,135 @@ components:
         flaggedDate:
           type: string
       required: [id, schoolName, county, warningType, riskScore, affectedLearners, recommendedAction, flaggedDate]
+
+    AttritionStats:
+      type: object
+      properties:
+        nationalRetentionRate:
+          type: number
+        nationalDropoutRate:
+          type: number
+        atRiskLearners:
+          type: integer
+        schoolsFlagged:
+          type: integer
+        primaryToJssRate:
+          type: number
+        jssToSecondaryRate:
+          type: number
+        secondaryToTertiaryRate:
+          type: number
+        genderParityIndex:
+          type: number
+        lastUpdated:
+          type: string
+      required: [nationalRetentionRate, nationalDropoutRate, atRiskLearners, schoolsFlagged, primaryToJssRate, jssToSecondaryRate, secondaryToTertiaryRate, genderParityIndex]
+
+    GenderBreakdown:
+      type: object
+      properties:
+        id:
+          type: string
+        level:
+          type: string
+        county:
+          type: string
+        maleCount:
+          type: integer
+        femaleCount:
+          type: integer
+        maleAttritionRate:
+          type: number
+        femaleAttritionRate:
+          type: number
+        gpi:
+          type: number
+        year:
+          type: integer
+      required: [id, level, county, maleCount, femaleCount, maleAttritionRate, femaleAttritionRate, gpi, year]
+
+    SchoolRiskScore:
+      type: object
+      properties:
+        id:
+          type: string
+        schoolName:
+          type: string
+        nemisCode:
+          type: string
+        county:
+          type: string
+        subcounty:
+          type: string
+        schoolType:
+          type: string
+        level:
+          type: string
+        riskScore:
+          type: number
+        riskTier:
+          type: string
+        attritionRate:
+          type: number
+        enrollmentTrend:
+          type: string
+        genderRisk:
+          type: string
+        interventionStatus:
+          type: string
+        primaryRiskFactor:
+          type: string
+      required: [id, schoolName, county, riskScore, riskTier, attritionRate]
+
+    FunnelStage:
+      type: object
+      properties:
+        stage:
+          type: string
+        level:
+          type: string
+        count:
+          type: integer
+        previousCount:
+          type: integer
+        dropoutCount:
+          type: integer
+        dropoutRate:
+          type: number
+        year:
+          type: integer
+      required: [stage, level, count, dropoutCount, dropoutRate, year]
+
+    AttritionTrendPoint:
+      type: object
+      properties:
+        year:
+          type: integer
+        primaryRetention:
+          type: number
+        jssRetention:
+          type: number
+        secondaryRetention:
+          type: number
+        nationalAttritionRate:
+          type: number
+        atRiskLearners:
+          type: integer
+      required: [year, primaryRetention, jssRetention, secondaryRetention, nationalAttritionRate, atRiskLearners]
+
+    AcknowledgeWarningRequest:
+      type: object
+      properties:
+        actionTaken:
+          type: string
+        acknowledgedBy:
+          type: string
+        interventionType:
+          type: string
+          enum: [social-worker, bursary, community-engagement, school-feeding, mentorship, other]
+        notes:
+          type: string
+      required: [actionTaken, interventionType]
 
     CapacityRecord:
       type: object

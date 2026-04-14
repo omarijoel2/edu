@@ -17,8 +17,11 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AcknowledgeWarningRequest,
   Alert,
   AttritionHotspot,
+  AttritionStats,
+  AttritionTrendPoint,
   AuditCase,
   AuditStats,
   CapacityRecord,
@@ -45,6 +48,8 @@ import type {
   ExecutiveDecision,
   FundingRecord,
   FundingStats,
+  FunnelStage,
+  GenderBreakdown,
   GenderParityEntry,
   GetAuditCasesParams,
   GetEnrollmentAnomaliesParams,
@@ -65,6 +70,7 @@ import type {
   ReconciliationDiscrepancy,
   ReconciliationStats,
   ResolveDuplicateRequest,
+  SchoolRiskScore,
   SkillsAlignmentEntry,
   SkillsGapEntry,
   SkillsStats,
@@ -2009,6 +2015,472 @@ export function useGetEarlyWarnings<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Get attrition module KPI summary
+ */
+export const getGetAttritionStatsUrl = () => {
+  return `/api/attrition/stats`;
+};
+
+export const getAttritionStats = async (
+  options?: RequestInit,
+): Promise<AttritionStats> => {
+  return customFetch<AttritionStats>(getGetAttritionStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttritionStatsQueryKey = () => {
+  return [`/api/attrition/stats`] as const;
+};
+
+export const getGetAttritionStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttritionStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAttritionStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttritionStats>>
+  > = ({ signal }) => getAttritionStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttritionStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttritionStats>>
+>;
+export type GetAttritionStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get attrition module KPI summary
+ */
+
+export function useGetAttritionStats<
+  TData = Awaited<ReturnType<typeof getAttritionStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttritionStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get attrition broken down by gender
+ */
+export const getGetAttritionGenderBreakdownUrl = () => {
+  return `/api/attrition/gender-breakdown`;
+};
+
+export const getAttritionGenderBreakdown = async (
+  options?: RequestInit,
+): Promise<GenderBreakdown[]> => {
+  return customFetch<GenderBreakdown[]>(getGetAttritionGenderBreakdownUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttritionGenderBreakdownQueryKey = () => {
+  return [`/api/attrition/gender-breakdown`] as const;
+};
+
+export const getGetAttritionGenderBreakdownQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttritionGenderBreakdown>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionGenderBreakdown>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAttritionGenderBreakdownQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttritionGenderBreakdown>>
+  > = ({ signal }) =>
+    getAttritionGenderBreakdown({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionGenderBreakdown>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttritionGenderBreakdownQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttritionGenderBreakdown>>
+>;
+export type GetAttritionGenderBreakdownQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get attrition broken down by gender
+ */
+
+export function useGetAttritionGenderBreakdown<
+  TData = Awaited<ReturnType<typeof getAttritionGenderBreakdown>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionGenderBreakdown>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttritionGenderBreakdownQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get per-school attrition risk scores
+ */
+export const getGetAttritionSchoolRiskUrl = () => {
+  return `/api/attrition/school-risk`;
+};
+
+export const getAttritionSchoolRisk = async (
+  options?: RequestInit,
+): Promise<SchoolRiskScore[]> => {
+  return customFetch<SchoolRiskScore[]>(getGetAttritionSchoolRiskUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttritionSchoolRiskQueryKey = () => {
+  return [`/api/attrition/school-risk`] as const;
+};
+
+export const getGetAttritionSchoolRiskQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttritionSchoolRisk>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionSchoolRisk>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAttritionSchoolRiskQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttritionSchoolRisk>>
+  > = ({ signal }) => getAttritionSchoolRisk({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionSchoolRisk>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttritionSchoolRiskQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttritionSchoolRisk>>
+>;
+export type GetAttritionSchoolRiskQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get per-school attrition risk scores
+ */
+
+export function useGetAttritionSchoolRisk<
+  TData = Awaited<ReturnType<typeof getAttritionSchoolRisk>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionSchoolRisk>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttritionSchoolRiskQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get national dropout funnel data across education levels
+ */
+export const getGetAttritionFunnelUrl = () => {
+  return `/api/attrition/funnel`;
+};
+
+export const getAttritionFunnel = async (
+  options?: RequestInit,
+): Promise<FunnelStage[]> => {
+  return customFetch<FunnelStage[]>(getGetAttritionFunnelUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttritionFunnelQueryKey = () => {
+  return [`/api/attrition/funnel`] as const;
+};
+
+export const getGetAttritionFunnelQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttritionFunnel>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionFunnel>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAttritionFunnelQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttritionFunnel>>
+  > = ({ signal }) => getAttritionFunnel({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionFunnel>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttritionFunnelQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttritionFunnel>>
+>;
+export type GetAttritionFunnelQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get national dropout funnel data across education levels
+ */
+
+export function useGetAttritionFunnel<
+  TData = Awaited<ReturnType<typeof getAttritionFunnel>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionFunnel>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttritionFunnelQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get national attrition trend over years
+ */
+export const getGetAttritionTrendUrl = () => {
+  return `/api/attrition/trend`;
+};
+
+export const getAttritionTrend = async (
+  options?: RequestInit,
+): Promise<AttritionTrendPoint[]> => {
+  return customFetch<AttritionTrendPoint[]>(getGetAttritionTrendUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttritionTrendQueryKey = () => {
+  return [`/api/attrition/trend`] as const;
+};
+
+export const getGetAttritionTrendQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttritionTrend>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionTrend>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAttritionTrendQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttritionTrend>>
+  > = ({ signal }) => getAttritionTrend({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionTrend>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttritionTrendQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttritionTrend>>
+>;
+export type GetAttritionTrendQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get national attrition trend over years
+ */
+
+export function useGetAttritionTrend<
+  TData = Awaited<ReturnType<typeof getAttritionTrend>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttritionTrend>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttritionTrendQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Acknowledge an early warning and log action taken
+ */
+export const getAcknowledgeEarlyWarningUrl = (id: string) => {
+  return `/api/attrition/early-warnings/${id}/acknowledge`;
+};
+
+export const acknowledgeEarlyWarning = async (
+  id: string,
+  acknowledgeWarningRequest: AcknowledgeWarningRequest,
+  options?: RequestInit,
+): Promise<EarlyWarning> => {
+  return customFetch<EarlyWarning>(getAcknowledgeEarlyWarningUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(acknowledgeWarningRequest),
+  });
+};
+
+export const getAcknowledgeEarlyWarningMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acknowledgeEarlyWarning>>,
+    TError,
+    { id: string; data: BodyType<AcknowledgeWarningRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acknowledgeEarlyWarning>>,
+  TError,
+  { id: string; data: BodyType<AcknowledgeWarningRequest> },
+  TContext
+> => {
+  const mutationKey = ["acknowledgeEarlyWarning"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acknowledgeEarlyWarning>>,
+    { id: string; data: BodyType<AcknowledgeWarningRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return acknowledgeEarlyWarning(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcknowledgeEarlyWarningMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acknowledgeEarlyWarning>>
+>;
+export type AcknowledgeEarlyWarningMutationBody =
+  BodyType<AcknowledgeWarningRequest>;
+export type AcknowledgeEarlyWarningMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Acknowledge an early warning and log action taken
+ */
+export const useAcknowledgeEarlyWarning = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acknowledgeEarlyWarning>>,
+    TError,
+    { id: string; data: BodyType<AcknowledgeWarningRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acknowledgeEarlyWarning>>,
+  TError,
+  { id: string; data: BodyType<AcknowledgeWarningRequest> },
+  TContext
+> => {
+  return useMutation(getAcknowledgeEarlyWarningMutationOptions(options));
+};
 
 /**
  * @summary Get capacity utilization by institution
