@@ -12,6 +12,7 @@ import skillsRouter from "./skills";
 import equityRouter from "./equity";
 import executiveRouter from "./executive";
 import auditRouter from "./audit";
+import integrationRouter from "./integration";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use("/skills", skillsRouter);
 router.use("/equity", equityRouter);
 router.use("/executive", executiveRouter);
 router.use("/audit", auditRouter);
+router.use("/integration", integrationRouter);
 
 export default router;

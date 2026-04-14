@@ -1,0 +1,302 @@
+import { Router } from "express";
+
+const router = Router();
+
+const integrationStats = {
+  totalPipelines: 14,
+  activePipelines: 11,
+  failedPipelines: 2,
+  warningPipelines: 1,
+  avgSuccessRate: 94.3,
+  datasetsIngested: 47,
+  avgDataQualityScore: 87.2,
+  totalRecordsProcessed: 4284700,
+  slaBreaches: 3,
+  lastFullRunDate: "2024-01-30T02:15:00Z",
+};
+
+const pipelines = [
+  {
+    id: "pip-001", name: "NEMIS Enrollment Daily Sync", source: "NEMIS", layer: "Bronze → Silver",
+    schedule: "Daily 01:00 EAT", status: "success", lastRunAt: "2024-01-30T01:08:34Z",
+    duration: 142, recordsProcessed: 1240000, recordsFailed: 312, successRate: 99.97,
+    latencyMs: 142000, slaTargetMin: 180, slaStatus: "within_sla",
+    description: "Full enrollment snapshot ingestion from NEMIS API and SFTP fallback. Includes learner records, grade transitions, and school codes.",
+    owner: "Data Engineering – Enrollment",
+  },
+  {
+    id: "pip-002", name: "NEMIS Cohort Tracker", source: "NEMIS", layer: "Silver → Gold",
+    schedule: "Weekly Mon 03:00 EAT", status: "success", lastRunAt: "2024-01-29T03:22:11Z",
+    duration: 88, recordsProcessed: 420000, recordsFailed: 0, successRate: 100,
+    latencyMs: 88000, slaTargetMin: 120, slaStatus: "within_sla",
+    description: "Cohort-level aggregation and transition rate computation. Feeds Attrition & Transition module.",
+    owner: "Data Engineering – Transitions",
+  },
+  {
+    id: "pip-003", name: "KUCCPS Placement API Ingestion", source: "KUCCPS", layer: "Bronze → Gold",
+    schedule: "Post-cycle trigger", status: "success", lastRunAt: "2024-01-15T08:45:02Z",
+    duration: 34, recordsProcessed: 96800, recordsFailed: 44, successRate: 99.95,
+    latencyMs: 34000, slaTargetMin: 60, slaStatus: "within_sla",
+    description: "Placement and offer-acceptance data from KUCCPS API. Feeds University Placement module.",
+    owner: "Data Engineering – Placement",
+  },
+  {
+    id: "pip-004", name: "TSC Teacher Deployment Sync", source: "TSC", layer: "Bronze → Silver",
+    schedule: "Daily 02:30 EAT", status: "warning", lastRunAt: "2024-01-30T02:41:18Z",
+    duration: 67, recordsProcessed: 312000, recordsFailed: 4820, successRate: 98.46,
+    latencyMs: 67000, slaTargetMin: 90, slaStatus: "within_sla",
+    description: "Teacher deployment records from TSC. High failure rate on Turkana and Wajir county sub-extracts due to schema drift. Under investigation.",
+    owner: "Data Engineering – Staffing",
+  },
+  {
+    id: "pip-005", name: "Treasury/IFMIS Disbursements", source: "IFMIS", layer: "Bronze → Silver",
+    schedule: "Daily 04:00 EAT", status: "failed", lastRunAt: "2024-01-30T04:03:55Z",
+    duration: 0, recordsProcessed: 0, recordsFailed: 0, successRate: 0,
+    latencyMs: 0, slaTargetMin: 60, slaStatus: "sla_breached",
+    description: "Capitation and grants disbursement data from Treasury IFMIS. Pipeline failed due to IFMIS API authentication token expiry. Ticket raised with Treasury ICT.",
+    owner: "Data Engineering – Finance",
+  },
+  {
+    id: "pip-006", name: "Institution MIS Nightly Sync", source: "Institution MIS", layer: "Bronze → Silver",
+    schedule: "Nightly 23:30 EAT", status: "success", lastRunAt: "2024-01-29T23:48:00Z",
+    duration: 211, recordsProcessed: 32847, recordsFailed: 0, successRate: 100,
+    latencyMs: 211000, slaTargetMin: 300, slaStatus: "within_sla",
+    description: "School capacity, infrastructure, and enrollment figures from institution-level MIS returns. Covers all 32,847 registered institutions.",
+    owner: "Data Engineering – Capacity",
+  },
+  {
+    id: "pip-007", name: "Geospatial Boundaries Refresh", source: "IEBC / KNBS", layer: "Bronze → Gold",
+    schedule: "Monthly 1st 00:00 EAT", status: "success", lastRunAt: "2024-01-01T00:14:22Z",
+    duration: 18, recordsProcessed: 47, recordsFailed: 0, successRate: 100,
+    latencyMs: 18000, slaTargetMin: 30, slaStatus: "within_sla",
+    description: "County, sub-county, and ward boundary shapefiles from IEBC. Used for equity mapping and geospatial analysis.",
+    owner: "Data Engineering – Geospatial",
+  },
+  {
+    id: "pip-008", name: "School GPS Coordinates Sync", source: "MoE Registry", layer: "Bronze → Gold",
+    schedule: "Weekly Sun 01:00 EAT", status: "success", lastRunAt: "2024-01-28T01:33:07Z",
+    duration: 12, recordsProcessed: 32847, recordsFailed: 214, successRate: 99.35,
+    latencyMs: 12000, slaTargetMin: 20, slaStatus: "within_sla",
+    description: "GPS coordinates for all registered schools from MoE school registry. Missing coordinates flagged for field data collection.",
+    owner: "Data Engineering – Geospatial",
+  },
+  {
+    id: "pip-009", name: "Enrollment Anomaly Detector", source: "NEMIS / Gold", layer: "Gold → Intelligence",
+    schedule: "Daily 06:00 EAT", status: "success", lastRunAt: "2024-01-30T06:10:44Z",
+    duration: 55, recordsProcessed: 1240000, recordsFailed: 0, successRate: 100,
+    latencyMs: 55000, slaTargetMin: 90, slaStatus: "within_sla",
+    description: "Business-rule engine applying 47 anomaly detection rules to Gold enrollment layer. Outputs anomaly flags to Module 01.",
+    owner: "Data Science – Integrity",
+  },
+  {
+    id: "pip-010", name: "Cross-System Reconciliation Job", source: "Gold Layer", layer: "Gold → Intelligence",
+    schedule: "Daily 07:00 EAT", status: "success", lastRunAt: "2024-01-30T07:22:19Z",
+    duration: 92, recordsProcessed: 2840000, recordsFailed: 0, successRate: 100,
+    latencyMs: 92000, slaTargetMin: 120, slaStatus: "within_sla",
+    description: "Cross-system entity matching and confidence scoring across NEMIS, KUCCPS, TSC, and IFMIS. Feeds Module 06.",
+    owner: "Data Science – Reconciliation",
+  },
+  {
+    id: "pip-011", name: "Funding Variance Compute", source: "IFMIS / NEMIS Gold", layer: "Gold → Intelligence",
+    schedule: "Daily 07:30 EAT", status: "failed", lastRunAt: "2024-01-30T07:31:02Z",
+    duration: 0, recordsProcessed: 0, recordsFailed: 0, successRate: 0,
+    latencyMs: 0, slaTargetMin: 60, slaStatus: "sla_breached",
+    description: "Blocked by pip-005 (IFMIS failure). Capitation variance computation suspended until IFMIS disbursement data is available.",
+    owner: "Data Engineering – Finance",
+  },
+  {
+    id: "pip-012", name: "Ghost Detection Scoring", source: "Gold Layer", layer: "Gold → Intelligence",
+    schedule: "Daily 06:45 EAT", status: "success", lastRunAt: "2024-01-30T06:58:33Z",
+    duration: 38, recordsProcessed: 32847, recordsFailed: 0, successRate: 100,
+    latencyMs: 38000, slaTargetMin: 60, slaStatus: "within_sla",
+    description: "Composite ghost-school risk scoring using enrollment, teacher presence, GPS, and activity signals. Feeds Module 04.",
+    owner: "Data Science – Ghost Detection",
+  },
+  {
+    id: "pip-013", name: "Skills & Labor Signal Ingestion", source: "KNBS / KIPPRA", layer: "Bronze → Silver",
+    schedule: "Monthly 5th 02:00 EAT", status: "success", lastRunAt: "2024-01-05T02:44:18Z",
+    duration: 24, recordsProcessed: 1840, recordsFailed: 0, successRate: 100,
+    latencyMs: 24000, slaTargetMin: 45, slaStatus: "within_sla",
+    description: "Labor market demand signals from KNBS surveys and KIPPRA economic reports. Feeds Skills & Workforce module.",
+    owner: "Data Engineering – Skills",
+  },
+  {
+    id: "pip-014", name: "Data Quality Scoring Engine", source: "All Gold Layers", layer: "Gold → Catalog",
+    schedule: "Daily 08:00 EAT", status: "success", lastRunAt: "2024-01-30T08:04:51Z",
+    duration: 29, recordsProcessed: 47, recordsFailed: 0, successRate: 100,
+    latencyMs: 29000, slaTargetMin: 45, slaStatus: "within_sla",
+    description: "Automated computation of completeness, accuracy, timeliness, and consistency scores for all 47 datasets in the Gold catalog.",
+    owner: "Data Governance",
+  },
+];
+
+const catalog = [
+  {
+    id: "cat-001", name: "Learner (Canonical)", source: "NEMIS", layer: "Gold",
+    description: "Tokenized canonical learner record. De-identified, deduplicated, and standardized from NEMIS enrollment extracts.",
+    owner: "Data Governance – Enrollment", totalFields: 34, keyFields: ["learner_token_id", "school_code", "grade", "gender", "county_code"],
+    refreshFrequency: "Daily", lastUpdated: "2024-01-30", qualityScore: 94.1,
+    lineage: "NEMIS API → Bronze (raw_learners) → Silver (std_learners) → Gold (learner)",
+    steward: "J. Kamau, Data Integrity",
+    tags: ["PII-tokenized", "enrollment", "NEMIS"],
+  },
+  {
+    id: "cat-002", name: "Institution Registry", source: "MoE Registry", layer: "Gold",
+    description: "Master list of all 32,847 registered institutions with GPS, type, ownership, and operational status.",
+    owner: "Data Governance – Infrastructure", totalFields: 28, keyFields: ["nemis_school_code", "name", "county", "type", "gps_lat", "gps_lon"],
+    refreshFrequency: "Weekly", lastUpdated: "2024-01-28", qualityScore: 97.3,
+    lineage: "MoE Registry SFTP → Bronze (raw_institutions) → Gold (institution_registry)",
+    steward: "A. Wanjiru, Infrastructure Data",
+    tags: ["school-registry", "geospatial", "reference"],
+  },
+  {
+    id: "cat-003", name: "Program Taxonomy", source: "KUCCPS / MoE", layer: "Gold",
+    description: "Standardized program and qualification taxonomy across TVET, university, and secondary levels.",
+    owner: "Data Governance – Placement", totalFields: 19, keyFields: ["program_code", "name", "level", "sector", "qualification_type"],
+    refreshFrequency: "Quarterly", lastUpdated: "2024-01-15", qualityScore: 92.4,
+    lineage: "KUCCPS API → Bronze (raw_programs) → Silver (std_programs) → Gold (program_taxonomy)",
+    steward: "M. Odhiambo, Placement Data",
+    tags: ["KUCCPS", "programs", "TVET", "university"],
+  },
+  {
+    id: "cat-004", name: "Cohort (Annual)", source: "NEMIS", layer: "Gold",
+    description: "Annual learner cohort snapshots tracking progression from Grade 1 through secondary completion.",
+    owner: "Data Governance – Transitions", totalFields: 22, keyFields: ["cohort_year", "school_code", "grade", "county", "gender", "count"],
+    refreshFrequency: "Weekly", lastUpdated: "2024-01-29", qualityScore: 89.6,
+    lineage: "NEMIS Cohort Extract → Bronze → Silver (std_cohorts) → Gold (cohort_annual)",
+    steward: "F. Otieno, Transitions Data",
+    tags: ["cohorts", "attrition", "transitions"],
+  },
+  {
+    id: "cat-005", name: "Funding Event (Capitation)", source: "Treasury/IFMIS", layer: "Silver",
+    description: "Term-by-term capitation disbursement events per institution. Currently in Silver (blocked from Gold by IFMIS outage).",
+    owner: "Data Governance – Finance", totalFields: 16, keyFields: ["school_code", "term", "year", "amount_disbursed", "disbursement_date"],
+    refreshFrequency: "Per disbursement", lastUpdated: "2024-01-29", qualityScore: 76.2,
+    lineage: "IFMIS API → Bronze (raw_disbursements) → Silver (std_funding_events) → [Gold: BLOCKED]",
+    steward: "P. Njoroge, Finance Data",
+    tags: ["funding", "IFMIS", "capitation", "stale"],
+  },
+  {
+    id: "cat-006", name: "Teacher Deployment", source: "TSC", layer: "Silver",
+    description: "TSC teacher deployment records by school, subject, and term. Partial schema drift in ASAL counties flagged for remediation.",
+    owner: "Data Governance – Staffing", totalFields: 24, keyFields: ["tsc_number", "school_code", "subject", "grade_band", "county", "deployment_date"],
+    refreshFrequency: "Daily", lastUpdated: "2024-01-30", qualityScore: 82.1,
+    lineage: "TSC SFTP → Bronze (raw_teachers) → Silver (std_teacher_deployment)",
+    steward: "G. Muthoni, Staffing Data",
+    tags: ["teachers", "TSC", "staffing"],
+  },
+  {
+    id: "cat-007", name: "Geospatial Boundaries", source: "IEBC / KNBS", layer: "Gold",
+    description: "Administrative boundary geometries for all 47 counties, 290 constituencies, and 1,450 wards.",
+    owner: "Data Governance – Geospatial", totalFields: 8, keyFields: ["boundary_code", "name", "level", "parent_code", "geometry_wkt"],
+    refreshFrequency: "Monthly", lastUpdated: "2024-01-01", qualityScore: 99.1,
+    lineage: "IEBC Shapefile → Bronze (raw_boundaries) → Gold (geospatial_boundaries)",
+    steward: "R. Chelimo, Geospatial Data",
+    tags: ["geospatial", "boundaries", "reference"],
+  },
+  {
+    id: "cat-008", name: "Placement Outcome", source: "KUCCPS / Institutions", layer: "Gold",
+    description: "Post-placement outcomes: whether offered candidates enrolled, course changes, and deferral rates.",
+    owner: "Data Governance – Placement", totalFields: 18, keyFields: ["kuccps_ref", "program_code", "institution_code", "outcome_status", "year"],
+    refreshFrequency: "Post-cycle", lastUpdated: "2024-01-15", qualityScore: 88.7,
+    lineage: "KUCCPS API + Institution Returns → Bronze → Gold (placement_outcome)",
+    steward: "M. Odhiambo, Placement Data",
+    tags: ["KUCCPS", "placements", "outcomes"],
+  },
+];
+
+const qualityScores = [
+  {
+    id: "qs-001", dataset: "Learner (Canonical)", source: "NEMIS", layer: "Gold",
+    completeness: 97.2, accuracy: 94.1, timeliness: 99.8, consistency: 95.4,
+    overall: 94.1, trend: "stable", lastAssessed: "2024-01-30",
+    issues: ["4.2k learner records missing valid county code", "0.8% DOB outside plausible range"],
+    issueCount: 2,
+  },
+  {
+    id: "qs-002", dataset: "Institution Registry", source: "MoE Registry", layer: "Gold",
+    completeness: 99.1, accuracy: 97.8, timeliness: 97.3, consistency: 98.4,
+    overall: 97.3, trend: "improving", lastAssessed: "2024-01-28",
+    issues: ["214 institutions missing GPS coordinates"],
+    issueCount: 1,
+  },
+  {
+    id: "qs-003", dataset: "Teacher Deployment", source: "TSC", layer: "Silver",
+    completeness: 84.2, accuracy: 81.9, timeliness: 82.1, consistency: 80.3,
+    overall: 82.1, trend: "degrading", lastAssessed: "2024-01-30",
+    issues: ["4,820 Turkana/Wajir records failed schema validation", "Subject field null for 12% of ASAL records", "Deployment dates inconsistent in 3.4% of records"],
+    issueCount: 3,
+  },
+  {
+    id: "qs-004", dataset: "Funding Event (Capitation)", source: "IFMIS", layer: "Silver",
+    completeness: 72.3, accuracy: 79.1, timeliness: 58.4, consistency: 80.8,
+    overall: 76.2, trend: "degrading", lastAssessed: "2024-01-30",
+    issues: ["IFMIS pipeline failure — data stale by 1 day", "Term 3 2023 disbursements missing for 14 ASAL schools", "Amount precision mismatch between IFMIS and Treasury confirmation"],
+    issueCount: 3,
+  },
+  {
+    id: "qs-005", dataset: "Cohort (Annual)", source: "NEMIS", layer: "Gold",
+    completeness: 91.2, accuracy: 90.4, timeliness: 93.8, consistency: 88.2,
+    overall: 89.6, trend: "stable", lastAssessed: "2024-01-29",
+    issues: ["Cohort 2020 Mandera data under-reported by ~8%", "1,240 transition records with mismatched grade sequences"],
+    issueCount: 2,
+  },
+  {
+    id: "qs-006", dataset: "Program Taxonomy", source: "KUCCPS", layer: "Gold",
+    completeness: 94.8, accuracy: 93.2, timeliness: 88.4, consistency: 93.2,
+    overall: 92.4, trend: "stable", lastAssessed: "2024-01-15",
+    issues: ["18 TVET program codes not yet mapped to MoE taxonomy"],
+    issueCount: 1,
+  },
+  {
+    id: "qs-007", dataset: "Geospatial Boundaries", source: "IEBC/KNBS", layer: "Gold",
+    completeness: 100, accuracy: 98.4, timeliness: 100, consistency: 98.8,
+    overall: 99.1, trend: "stable", lastAssessed: "2024-01-01",
+    issues: [],
+    issueCount: 0,
+  },
+  {
+    id: "qs-008", dataset: "Placement Outcome", source: "KUCCPS", layer: "Gold",
+    completeness: 88.9, accuracy: 89.2, timeliness: 86.4, consistency: 90.4,
+    overall: 88.7, trend: "improving", lastAssessed: "2024-01-15",
+    issues: ["11% of deferred candidates missing final outcome flag", "2 institutions yet to submit cycle-3 confirmation"],
+    issueCount: 2,
+  },
+];
+
+router.get("/stats", (_req, res) => {
+  res.json(integrationStats);
+});
+
+router.get("/pipelines", (_req, res) => {
+  const { status, source } = _req.query;
+  let result = [...pipelines];
+  if (status && status !== "all") result = result.filter(p => p.status === status);
+  if (source && source !== "all") result = result.filter(p => p.source === source);
+  res.json(result);
+});
+
+router.patch("/pipelines/:id/rerun", (req, res) => {
+  const pipeline = pipelines.find(p => p.id === req.params.id);
+  if (!pipeline) return res.status(404).json({ error: "Pipeline not found" });
+  pipeline.status = "running";
+  setTimeout(() => { pipeline.status = "success"; pipeline.lastRunAt = new Date().toISOString(); }, 3000);
+  res.json({ message: "Rerun triggered", pipeline });
+});
+
+router.get("/catalog", (_req, res) => {
+  const { layer } = _req.query;
+  let result = [...catalog];
+  if (layer && layer !== "all") result = result.filter(c => c.layer.toLowerCase() === (layer as string).toLowerCase());
+  res.json(result);
+});
+
+router.get("/quality", (_req, res) => {
+  const { trend } = _req.query;
+  let result = [...qualityScores];
+  if (trend && trend !== "all") result = result.filter(q => q.trend === trend);
+  result.sort((a, b) => a.overall - b.overall);
+  res.json(result);
+});
+
+export default router;

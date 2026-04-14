@@ -19,6 +19,7 @@ import Skills from "@/pages/skills";
 import Equity from "@/pages/equity";
 import Executive from "@/pages/executive";
 import Audit from "@/pages/audit";
+import Integration from "@/pages/integration";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,6 +45,7 @@ function Router() {
       <Route path="/equity" component={Equity} />
       <Route path="/executive" component={Executive} />
       <Route path="/audit" component={Audit} />
+      <Route path="/integration" component={Integration} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -42,6 +42,10 @@ import {
   PieChart,
   Trophy,
   Target,
+  Database,
+  Workflow,
+  BookMarked,
+  BarChart4,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
@@ -235,6 +239,19 @@ const modules: ModuleDef[] = [
       { id: "overview",   label: "Overview",      icon: LayoutDashboard },
       { id: "cases",      label: "Cases",         icon: Search },
       { id: "scorecard",  label: "Scorecard",     icon: ListChecks },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "Integration & Data",
+    path: "/integration",
+    icon: Database,
+    group: "Infrastructure",
+    sections: [
+      { id: "overview",   label: "Overview",       icon: LayoutDashboard },
+      { id: "pipelines",  label: "Pipeline Monitor",icon: Workflow },
+      { id: "catalog",    label: "Data Catalog",   icon: BookMarked },
+      { id: "quality",    label: "Quality Dashboard",icon: BarChart4 },
     ],
     defaultSection: "overview",
   },
