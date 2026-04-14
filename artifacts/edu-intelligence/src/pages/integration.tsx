@@ -122,6 +122,23 @@ export default function Integration() {
     queryFn: () => fetch(`${BASE}/api/integration/quality`).then(r => r.json()),
   });
 
+  const [testingConn, setTestingConn] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, any>>({});
+  const [expandedConn, setExpandedConn] = useState<string | null>(null);
+
+  const { data: connectionList, isLoading: loadingConnections, refetch: refetchConnections } = useQuery<any[]>({
+    queryKey: ["connections"],
+    queryFn: () => fetch(`${BASE}/api/integration/connections`).then(r => r.json()),
+  });
+
+  const testConnection = async (id: string) => {
+    setTestingConn(id);
+    try {
+      const result = await fetch(`${BASE}/api/integration/connections/${id}/test`, { method: "POST" }).then(r => r.json());
+      setTestResults(prev => ({ ...prev, [id]: result }));
+    } finally { setTestingConn(null); }
+  };
+
   const { data: nemisConn, isLoading: loadingNemisConn } = useQuery<any>({
     queryKey: ["nemis-status"],
     queryFn: () => fetch(`${BASE}/api/integration/nemis/status`).then(r => r.json()),
@@ -192,7 +209,8 @@ export default function Integration() {
     "quality":   { title: "Quality Dashboard",              description: "Completeness, accuracy, timeliness, and consistency scores per dataset — with issue lists and trend indicators." },
     "nemis":     { title: "NEMIS Integration Link",         description: "Primary data source — National Education Management Information System. Live enrollment data, school registry validation, data quality scoring, and pipeline health across all 6 NEMIS sub-modules." },
     "kuccps":    { title: "KUCCPS Integration Link",        description: "Live data feed from the Kenya Universities & Colleges Central Placement Service — placement cycle analytics, county equity, program demand, and NEMIS reconciliation." },
-    "tsc":       { title: "TSC Integration Link",           description: "Live connection to the Teachers Service Commission HRMS — deployment gaps by county, subject shortfalls, schema drift alerts, and NEMIS cross-system reconciliation." },
+    "tsc":         { title: "TSC Integration Link",           description: "Live connection to the Teachers Service Commission HRMS — deployment gaps by county, subject shortfalls, schema drift alerts, and NEMIS cross-system reconciliation." },
+    "connections": { title: "Connection Manager",             description: "Centralised management of all 8 external system connections — health monitoring, authentication status, SLA tracking, test controls, and incident alerts for every education sector integration." },
   };
   const currentMeta = sectionMeta[section] ?? { title: "Integration & Data Source Layer", description: "" };
 
@@ -1238,6 +1256,272 @@ export default function Integration() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        {/* ─── CONNECTIONS ─── */}
+        <TabsContent value="connections" className="space-y-4">
+
+          {/* Summary strip */}
+          {loadingConnections ? <Skeleton className="h-16 w-full" /> : connectionList && (() => {
+            const total = connectionList.length;
+            const connected = connectionList.filter(c => c.status === "connected").length;
+            const warnings  = connectionList.filter(c => c.status === "warning").length;
+            const errors    = connectionList.filter(c => c.status === "error").length;
+            const avgHealth = (connectionList.reduce((s, c) => s + c.health, 0) / total).toFixed(1);
+            return (
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <Card className="border-l-4 border-l-primary/50"><CardContent className="pt-4 pb-3">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Total Systems</div>
+                  <div className="text-2xl font-bold">{total}</div>
+                  <div className="text-xs text-muted-foreground mt-1">External connections</div>
+                </CardContent></Card>
+                <Card className="border-l-4 border-l-emerald-500"><CardContent className="pt-4 pb-3">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Connected</div>
+                  <div className="text-2xl font-bold text-emerald-400">{connected}</div>
+                  <div className="text-xs text-muted-foreground mt-1">Healthy</div>
+                </CardContent></Card>
+                <Card className="border-l-4 border-l-amber-500"><CardContent className="pt-4 pb-3">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Warning</div>
+                  <div className="text-2xl font-bold text-amber-400">{warnings}</div>
+                  <div className="text-xs text-muted-foreground mt-1">Degraded</div>
+                </CardContent></Card>
+                <Card className="border-l-4 border-l-destructive"><CardContent className="pt-4 pb-3">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Error</div>
+                  <div className="text-2xl font-bold text-destructive">{errors}</div>
+                  <div className="text-xs text-muted-foreground mt-1">Down / expired</div>
+                </CardContent></Card>
+                <Card className="border-l-4 border-l-sky-500"><CardContent className="pt-4 pb-3">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Avg Health</div>
+                  <div className="text-2xl font-bold text-sky-400">{avgHealth}%</div>
+                  <div className="text-xs text-muted-foreground mt-1">Across all systems</div>
+                </CardContent></Card>
+              </div>
+            );
+          })()}
+
+          {/* Top-level action bar */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-mono text-muted-foreground uppercase tracking-widest">All External System Connections · Sorted by Severity</p>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => refetchConnections()}>
+              <RefreshCw className="h-3.5 w-3.5" />Refresh All
+            </Button>
+          </div>
+
+          {/* Connection cards */}
+          {loadingConnections ? Array(8).fill(0).map((_, i) => <Skeleton key={i} className="h-40 w-full" />) :
+            (connectionList ?? []).map(conn => {
+              const isExpanded = expandedConn === conn.id;
+              const isTesting  = testingConn === conn.id;
+              const testResult = testResults[conn.id];
+
+              const statusBg  = conn.status === "connected" ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                              : conn.status === "warning"   ? "bg-amber-500/10  border-amber-500/30  text-amber-400"
+                                                            : "bg-destructive/10 border-destructive/30 text-destructive";
+              const statusDot = conn.status === "connected" ? "bg-emerald-400"
+                              : conn.status === "warning"   ? "bg-amber-400"
+                                                            : "bg-destructive";
+              const healthColor = conn.health >= 90 ? "text-emerald-400" : conn.health >= 70 ? "text-amber-400" : "text-destructive";
+              const borderAccent = conn.status === "connected" ? "border-l-emerald-500"
+                                 : conn.status === "warning"   ? "border-l-amber-500"
+                                                               : "border-l-destructive";
+
+              return (
+                <Card key={conn.id} className={`border-l-4 ${borderAccent}`}>
+                  <CardContent className="pt-4 pb-3 space-y-3">
+
+                    {/* Row 1: Name + status + health + test button */}
+                    <div className="flex flex-wrap items-start gap-3 justify-between">
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        <div className={`mt-1 w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-sm text-foreground">{conn.name}</span>
+                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase tracking-wider ${statusBg}`}>
+                              {conn.status}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded">{conn.category}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-0.5 truncate">{conn.fullName}</p>
+                          <p className="text-[11px] font-mono text-muted-foreground/70 mt-0.5 truncate">{conn.endpoint}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right mr-1">
+                          <div className={`text-lg font-bold font-mono ${healthColor}`}>{conn.health > 0 ? `${conn.health}%` : "—"}</div>
+                          <div className="text-[10px] text-muted-foreground">Health</div>
+                        </div>
+                        <Button variant="outline" size="sm" className="text-xs h-7 px-2.5" disabled={isTesting}
+                          onClick={() => testConnection(conn.id)}>
+                          {isTesting ? <><RefreshCw className="h-3 w-3 animate-spin mr-1" />Testing…</> : "Test"}
+                        </Button>
+                        <Button variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={() => setExpandedConn(isExpanded ? null : conn.id)}>
+                          {isExpanded ? "Collapse ▲" : "Details ▼"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Key metadata strip */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 pl-5 text-xs">
+                      <div><span className="text-muted-foreground">Owner: </span><span className="font-mono">{conn.owner}</span></div>
+                      <div><span className="text-muted-foreground">Type: </span><span className="font-mono">{conn.type}</span></div>
+                      <div><span className="text-muted-foreground">Auth: </span><span className="font-mono">{conn.authMethod}</span></div>
+                      <div><span className="text-muted-foreground">Version: </span><span className="font-mono">{conn.apiVersion}</span></div>
+                      <div><span className="text-muted-foreground">Schedule: </span><span className="font-mono">{conn.schedule}</span></div>
+                      <div>
+                        <span className="text-muted-foreground">Last sync: </span>
+                        <span className="font-mono">{conn.lastSync ? new Date(conn.lastSync).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" }) : "—"}</span>
+                      </div>
+                      <div><span className="text-muted-foreground">Uptime 30d: </span><span className={`font-mono ${conn.uptime30d >= 99 ? "text-emerald-400" : conn.uptime30d >= 95 ? "text-amber-400" : "text-destructive"}`}>{conn.uptime30d}%</span></div>
+                      <div><span className="text-muted-foreground">Rate limit: </span><span className="font-mono">{conn.rateLimit}</span></div>
+                    </div>
+
+                    {/* Row 3: SLA bar */}
+                    <div className="pl-5">
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] text-muted-foreground uppercase tracking-wider w-20 shrink-0">Latency SLA</span>
+                        <div className="flex-1 h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                          {conn.avgLatencyMs > 0 ? (
+                            <div className={`h-full rounded-full ${conn.avgLatencyMs <= conn.slaTarget * 1000 ? "bg-emerald-500" : "bg-destructive"}`}
+                              style={{ width: `${Math.min(100, (conn.avgLatencyMs / (conn.slaTarget * 1000)) * 100).toFixed(0)}%` }} />
+                          ) : (
+                            <div className="h-full w-full bg-muted/50" />
+                          )}
+                        </div>
+                        <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                          {conn.avgLatencyMs > 0 ? `${(conn.avgLatencyMs / 1000).toFixed(0)}s avg / ${conn.slaTarget}s SLA` : "No data"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Row 4: Dependent modules */}
+                    <div className="pl-5 flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Used by:</span>
+                      {conn.dependentModules.map((m: string) => (
+                        <span key={m} className="text-[10px] bg-primary/10 border border-primary/20 text-primary px-1.5 py-0.5 rounded font-mono">{m}</span>
+                      ))}
+                      <span className="text-[10px] text-muted-foreground ml-1">· {conn.pipelinesCount} pipeline{conn.pipelinesCount !== 1 ? "s" : ""}</span>
+                    </div>
+
+                    {/* Incident alert */}
+                    {conn.lastIncident && (
+                      <div className="pl-5">
+                        <div className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded px-3 py-2">
+                          <AlertTriangle className="h-3.5 w-3.5 text-destructive mt-0.5 shrink-0" />
+                          <p className="text-xs text-destructive">{conn.lastIncident}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Test result */}
+                    {testResult && (
+                      <div className="pl-5">
+                        <div className={`flex items-start gap-2 rounded px-3 py-2 border ${testResult.success ? "bg-emerald-500/10 border-emerald-500/30" : "bg-destructive/10 border-destructive/30"}`}>
+                          <CheckCircle className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${testResult.success ? "text-emerald-400" : "text-destructive"}`} />
+                          <div className="text-xs">
+                            <span className={testResult.success ? "text-emerald-400" : "text-destructive"}>{testResult.message}</span>
+                            {testResult.latencyMs && <span className="text-muted-foreground ml-2">· {(testResult.latencyMs / 1000).toFixed(1)}s</span>}
+                            <span className="text-muted-foreground ml-2">· Tested {new Date(testResult.tested).toLocaleTimeString("en-KE")}</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Expanded details */}
+                    {isExpanded && (
+                      <div className="pl-5 space-y-3 border-t border-border/30 pt-3 mt-1">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                          {/* Auth & credentials */}
+                          <div className="space-y-2">
+                            <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">Authentication</p>
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Method</span>
+                                <span className="font-mono text-right max-w-xs text-foreground">{conn.authMethod}</span>
+                              </div>
+                              {conn.authExpiry && (
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Token Expiry</span>
+                                  <span className={`font-mono ${new Date(conn.authExpiry) < new Date() ? "text-destructive" : "text-amber-400"}`}>{conn.authExpiry}</span>
+                                </div>
+                              )}
+                              {conn.certExpiry && (
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Certificate Expiry</span>
+                                  <span className="font-mono text-amber-400">{conn.certExpiry}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">IP Whitelist</span>
+                                <span className={`font-mono ${conn.ipWhitelist ? "text-emerald-400" : "text-muted-foreground"}`}>{conn.ipWhitelist ? "Enabled" : "Not required"}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Environment</span>
+                                <span className="font-mono text-foreground">{conn.environment}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Contact & data volume */}
+                          <div className="space-y-2">
+                            <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">Contact & Data</p>
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Team</span>
+                                <span className="font-mono text-foreground">{conn.contactTeam}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Email</span>
+                                <span className="font-mono text-primary">{conn.contactEmail}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Data Volume</span>
+                                <span className="font-mono text-foreground text-right max-w-xs">{conn.dataVolume}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">Next Sync</span>
+                                <span className="font-mono text-foreground">{conn.nextSync}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Alert configuration */}
+                        <div>
+                          <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-2">Alert Configuration</p>
+                          <div className="flex items-center gap-4 flex-wrap text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <div className={`w-2 h-2 rounded-full ${conn.alerts.failureNotify ? "bg-emerald-400" : "bg-muted"}`} />
+                              <span className="text-muted-foreground">Failure notify:</span>
+                              <span className={conn.alerts.failureNotify ? "text-emerald-400" : "text-muted-foreground"}>{conn.alerts.failureNotify ? "On" : "Off"}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <div className={`w-2 h-2 rounded-full ${conn.alerts.slaBreachNotify ? "bg-emerald-400" : "bg-muted"}`} />
+                              <span className="text-muted-foreground">SLA breach notify:</span>
+                              <span className={conn.alerts.slaBreachNotify ? "text-emerald-400" : "text-muted-foreground"}>{conn.alerts.slaBreachNotify ? "On" : "Off"}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-muted-foreground">Latency threshold:</span>
+                              <span className="font-mono">{(conn.alerts.latencyThresholdMs / 1000).toFixed(0)}s</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Tags */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {conn.tags.map((tag: string) => (
+                            <span key={tag} className="text-[10px] bg-muted/40 border border-border/40 text-muted-foreground px-2 py-0.5 rounded-full font-mono">#{tag}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  </CardContent>
+                </Card>
+              );
+            })
+          }
+
         </TabsContent>
 
       </Tabs>
