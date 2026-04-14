@@ -299,4 +299,128 @@ router.get("/quality", (_req, res) => {
   res.json(result);
 });
 
+// ─── KUCCPS ───────────────────────────────────────────────────────────────────
+
+const kuccpsStatus = {
+  connectionName: "KUCCPS Placement API v2.1",
+  endpoint: "https://api.kuccps.net/v2/placement",
+  authMethod: "OAuth 2.0 Client Credentials",
+  status: "connected",
+  lastSync: "2024-11-14T08:45:02Z",
+  nextScheduled: "Post-cycle trigger (Dec 2024)",
+  totalRecordsIngested: 96844,
+  recordsRejected: 44,
+  dataFreshnessHours: 18,
+  qualityScore: 94.8,
+  pipeline: "pip-003",
+  activeCycle: "2024 Main Admissions",
+  cycleStatus: "Closed — Acceptance Phase",
+  dataVersion: "2024.v3",
+  fieldMapping: { sourceFields: 42, mappedFields: 41, unmapped: 1 },
+  schemaDrift: false,
+  schemaDriftFields: [],
+  lastErrorDate: null,
+  lastError: null,
+};
+
+const kuccpsPlacementByCounty = [
+  { county: "Nairobi",   applicants: 42800, placed: 38240, unplaced: 4560,  placementRate: 89.3, acceptanceRate: 91.2, avgCutoff: 412, capacityUsed: 96.4 },
+  { county: "Kiambu",    applicants: 18400, placed: 15820, unplaced: 2580,  placementRate: 86.0, acceptanceRate: 88.7, avgCutoff: 408, capacityUsed: 93.1 },
+  { county: "Mombasa",   applicants: 14200, placed: 11940, unplaced: 2260,  placementRate: 84.1, acceptanceRate: 87.4, avgCutoff: 401, capacityUsed: 89.6 },
+  { county: "Nakuru",    applicants: 13600, placed: 11420, unplaced: 2180,  placementRate: 83.9, acceptanceRate: 85.2, avgCutoff: 398, capacityUsed: 88.4 },
+  { county: "Kisumu",    applicants: 12800, placed: 10480, unplaced: 2320,  placementRate: 81.9, acceptanceRate: 84.6, avgCutoff: 394, capacityUsed: 86.8 },
+  { county: "Machakos",  applicants: 11200, placed:  9140, unplaced: 2060,  placementRate: 81.6, acceptanceRate: 83.9, avgCutoff: 391, capacityUsed: 85.2 },
+  { county: "Kakamega",  applicants: 10800, placed:  8640, unplaced: 2160,  placementRate: 80.0, acceptanceRate: 82.1, avgCutoff: 388, capacityUsed: 84.0 },
+  { county: "Garissa",   applicants:  4200, placed:  2940, unplaced: 1260,  placementRate: 70.0, acceptanceRate: 74.2, avgCutoff: 361, capacityUsed: 68.4 },
+  { county: "Wajir",     applicants:  3600, placed:  2376, unplaced: 1224,  placementRate: 66.0, acceptanceRate: 70.8, avgCutoff: 354, capacityUsed: 62.1 },
+  { county: "Mandera",   applicants:  3200, placed:  1984, unplaced: 1216,  placementRate: 62.0, acceptanceRate: 67.4, avgCutoff: 348, capacityUsed: 58.8 },
+  { county: "Turkana",   applicants:  3800, placed:  2318, unplaced: 1482,  placementRate: 61.0, acceptanceRate: 65.9, avgCutoff: 342, capacityUsed: 56.2 },
+  { county: "Samburu",   applicants:  1800, placed:  1044, unplaced:  756,  placementRate: 58.0, acceptanceRate: 63.1, avgCutoff: 338, capacityUsed: 52.4 },
+];
+
+const kuccpsPrograms = [
+  { category: "Medicine & Health Sciences",    offered: 8420,  accepted: 7902,  acceptanceRate: 93.9, avgCutoff: 428, demandRatio: 3.4, counties: ["Nairobi", "Kiambu", "Mombasa"] },
+  { category: "Engineering & Technology",      offered: 14800, accepted: 13580, acceptanceRate: 91.8, avgCutoff: 418, demandRatio: 2.8, counties: ["Nairobi", "Nakuru", "Kisumu"] },
+  { category: "Education & Teacher Training",  offered: 22400, accepted: 20160, acceptanceRate: 90.0, avgCutoff: 391, demandRatio: 1.6, counties: ["Kakamega", "Kisumu", "Machakos"] },
+  { category: "Business & Commerce",           offered: 18600, accepted: 16182, acceptanceRate: 87.0, avgCutoff: 382, demandRatio: 2.1, counties: ["Nairobi", "Mombasa", "Kiambu"] },
+  { category: "Law & Governance",             offered:  4200, accepted:  3654, acceptanceRate: 87.0, avgCutoff: 421, demandRatio: 4.2, counties: ["Nairobi", "Kisumu"] },
+  { category: "Agriculture & Veterinary",      offered:  9600, accepted:  7680, acceptanceRate: 80.0, avgCutoff: 374, demandRatio: 1.2, counties: ["Machakos", "Nakuru", "Meru"] },
+  { category: "Arts & Social Sciences",        offered: 12400, accepted:  8680, acceptanceRate: 70.0, avgCutoff: 362, demandRatio: 0.9, counties: ["Nairobi", "Mombasa"] },
+  { category: "Science & Pure Sciences",       offered:  6800, accepted:  4420, acceptanceRate: 65.0, avgCutoff: 396, demandRatio: 1.1, counties: ["Nairobi", "Kiambu"] },
+];
+
+const kuccpsReconciliation = [
+  { issue: "Learners placed but KCSE record absent in NEMIS", count: 218, severity: "critical", status: "under_review" },
+  { issue: "Placement county differs from NEMIS school county (cross-county movement)", count: 4842, severity: "info", status: "expected" },
+  { issue: "Acceptance recorded but no Form 4 exit in NEMIS (timing lag)", count: 1124, severity: "warning", status: "investigating" },
+  { issue: "Duplicate KUCCPS ref — same learner placed in two programs", count: 44, severity: "critical", status: "corrected" },
+  { issue: "Accepted placement without verified KCSE grade match", count: 382, severity: "high", status: "under_review" },
+];
+
+// ─── TSC ─────────────────────────────────────────────────────────────────────
+
+const tscStatus = {
+  connectionName: "TSC Human Resource Management System v3.4",
+  endpoint: "https://hrms.tsc.go.ke/api/v3/deployment",
+  authMethod: "API Key + IP Whitelist",
+  status: "warning",
+  warningMessage: "Schema drift detected in Turkana & Wajir county sub-extracts (field: `station_code` → null for 1,240 records). Ticket TSC-ICT-2024-0891 open.",
+  lastSync: "2024-11-14T02:41:18Z",
+  nextScheduled: "Daily 02:30 EAT",
+  totalRecordsIngested: 312000,
+  recordsRejected: 4820,
+  dataFreshnessHours: 2,
+  qualityScore: 91.4,
+  pipeline: "pip-004",
+  schemaDrift: true,
+  schemaDriftFields: ["station_code (Turkana)", "station_code (Wajir)", "posting_ref (Mandera)"],
+  lastError: "NULL station_code for 1,240 records — counties: Turkana (842), Wajir (398)",
+  lastErrorDate: "2024-11-14T02:41:18Z",
+  fieldMapping: { sourceFields: 58, mappedFields: 55, unmapped: 3 },
+};
+
+const tscDeploymentByCounty = [
+  { county: "Nairobi",   approved: 32400, deployed: 31820, gap:   580, gapPct:  1.8, ptr: 28.4, requiredPtr: 40, shortfall:     0, subject_gaps: [] },
+  { county: "Kiambu",    approved: 18200, deployed: 17940, gap:   260, gapPct:  1.4, ptr: 30.1, requiredPtr: 40, shortfall:     0, subject_gaps: [] },
+  { county: "Nakuru",    approved: 14400, deployed: 14040, gap:   360, gapPct:  2.5, ptr: 32.8, requiredPtr: 40, shortfall:     0, subject_gaps: ["Mathematics"] },
+  { county: "Mombasa",   approved: 12600, deployed: 12180, gap:   420, gapPct:  3.3, ptr: 33.6, requiredPtr: 40, shortfall:     0, subject_gaps: ["Sciences"] },
+  { county: "Kisumu",    approved: 11800, deployed: 11240, gap:   560, gapPct:  4.7, ptr: 35.2, requiredPtr: 40, shortfall:     0, subject_gaps: ["Mathematics", "Sciences"] },
+  { county: "Kakamega",  approved: 14200, deployed: 12920, gap:  1280, gapPct:  9.0, ptr: 38.1, requiredPtr: 40, shortfall:   482, subject_gaps: ["Mathematics", "English"] },
+  { county: "Machakos",  approved: 10800, deployed:  9720, gap:  1080, gapPct: 10.0, ptr: 39.8, requiredPtr: 40, shortfall:   420, subject_gaps: ["Sciences"] },
+  { county: "Garissa",   approved:  4800, deployed:  3552, gap:  1248, gapPct: 26.0, ptr: 48.2, requiredPtr: 40, shortfall:  1248, subject_gaps: ["Mathematics", "Sciences", "English", "Kiswahili"] },
+  { county: "Wajir",     approved:  4200, deployed:  2940, gap:  1260, gapPct: 30.0, ptr: 52.4, requiredPtr: 40, shortfall:  1260, subject_gaps: ["Mathematics", "Sciences", "English", "ICT"] },
+  { county: "Mandera",   approved:  3800, deployed:  2508, gap:  1292, gapPct: 34.0, ptr: 56.8, requiredPtr: 40, shortfall:  1292, subject_gaps: ["Mathematics", "Sciences", "English", "Kiswahili", "ICT"] },
+  { county: "Turkana",   approved:  4400, deployed:  2860, gap:  1540, gapPct: 35.0, ptr: 58.1, requiredPtr: 40, shortfall:  1540, subject_gaps: ["Mathematics", "Sciences", "English", "ICT", "Agriculture"] },
+  { county: "Samburu",   approved:  2200, deployed:  1320, gap:   880, gapPct: 40.0, ptr: 62.4, requiredPtr: 40, shortfall:   880, subject_gaps: ["All Core Subjects"] },
+];
+
+const tscSubjectShortfalls = [
+  { subject: "Mathematics",          national_gap: 8420, worstCounty: "Turkana", worstCountyGap: 1240, requiredTeachers: 48200, deployed: 39780, pctGap: 17.5 },
+  { subject: "Sciences (Integrated)",national_gap: 7180, worstCounty: "Mandera", worstCountyGap: 980,  requiredTeachers: 41600, deployed: 34420, pctGap: 17.3 },
+  { subject: "ICT / Computing",      national_gap: 6840, worstCounty: "Wajir",   worstCountyGap: 820,  requiredTeachers: 32400, deployed: 25560, pctGap: 21.1 },
+  { subject: "English Language",     national_gap: 4220, worstCounty: "Samburu", worstCountyGap: 620,  requiredTeachers: 48200, deployed: 43980, pctGap:  8.8 },
+  { subject: "Kiswahili",            national_gap: 3640, worstCounty: "Mandera", worstCountyGap: 740,  requiredTeachers: 48200, deployed: 44560, pctGap:  7.6 },
+  { subject: "Agriculture",          national_gap: 3180, worstCounty: "Turkana", worstCountyGap: 560,  requiredTeachers: 28800, deployed: 25620, pctGap: 11.0 },
+  { subject: "History & Government", national_gap: 2840, worstCounty: "Garissa", worstCountyGap: 480,  requiredTeachers: 32400, deployed: 29560, pctGap:  8.8 },
+  { subject: "Art & Craft / Music",  national_gap: 5620, worstCounty: "Wajir",   worstCountyGap: 620,  requiredTeachers: 24800, deployed: 19180, pctGap: 22.7 },
+];
+
+const tscNemisReconciliation = [
+  { issue: "Teacher in TSC deployment records but absent in NEMIS school staff list", count: 2840, severity: "warning", action: "Verify school assignment code — possible outdated station mapping", status: "investigating" },
+  { issue: "Teacher in NEMIS school record but not in TSC active deployment list", count: 1620, severity: "warning", action: "Possible voluntary transfer, retirement, or data lag — verify against TSC personal file", status: "investigating" },
+  { issue: "TSC station_code NULL for deployed teachers (schema drift — Turkana & Wajir)", count: 1240, severity: "critical", action: "Schema migration in progress. Ticket TSC-ICT-2024-0891 open with TSC ICT", status: "open" },
+  { issue: "Duplicate TSC registration numbers (multiple records per teacher)", count: 184, severity: "high", action: "Deduplicate using full name + ID number match — flag for TSC Registry verification", status: "resolved" },
+  { issue: "PTR > 60 in NEMIS but teacher count sourced from TSC shows adequate staffing", count: 88, severity: "medium", action: "Cross-check with physical head count — TSC data may reference undeployed approvals", status: "under_review" },
+];
+
+router.get("/kuccps/status", (_req, res) => res.json(kuccpsStatus));
+router.get("/kuccps/placement-by-county", (_req, res) => res.json(kuccpsPlacementByCounty));
+router.get("/kuccps/programs", (_req, res) => res.json(kuccpsPrograms));
+router.get("/kuccps/reconciliation", (_req, res) => res.json(kuccpsReconciliation));
+
+router.get("/tsc/status", (_req, res) => res.json(tscStatus));
+router.get("/tsc/deployment-by-county", (_req, res) => res.json(tscDeploymentByCounty));
+router.get("/tsc/subject-shortfalls", (_req, res) => res.json(tscSubjectShortfalls));
+router.get("/tsc/reconciliation", (_req, res) => res.json(tscNemisReconciliation));
+
 export default router;

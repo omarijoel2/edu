@@ -11,6 +11,9 @@ import {
   Database, Workflow, CheckCircle, AlertTriangle, Clock, RefreshCw,
   BookMarked, BarChart4, TrendingDown, TrendingUp, Minus, ShieldCheck,
   ArrowUpRight, Layers, ChevronRight, Tag, User,
+  GraduationCap, UserCheck, CheckCircle2, XCircle, Wifi, WifiOff,
+  AlertCircle, MapPin, BookOpen, Users, Activity, ChevronDown, ChevronUp,
+  ArrowRightLeft,
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
@@ -119,6 +122,40 @@ export default function Integration() {
     queryFn: () => fetch(`${BASE}/api/integration/quality`).then(r => r.json()),
   });
 
+  const { data: kuccpsConn, isLoading: loadingKuccpsConn } = useQuery<any>({
+    queryKey: ["kuccps-status"],
+    queryFn: () => fetch(`${BASE}/api/integration/kuccps/status`).then(r => r.json()),
+  });
+  const { data: kuccpsCounty, isLoading: loadingKuccpsCounty } = useQuery<any[]>({
+    queryKey: ["kuccps-county"],
+    queryFn: () => fetch(`${BASE}/api/integration/kuccps/placement-by-county`).then(r => r.json()),
+  });
+  const { data: kuccpsPrograms, isLoading: loadingKuccpsPrograms } = useQuery<any[]>({
+    queryKey: ["kuccps-programs"],
+    queryFn: () => fetch(`${BASE}/api/integration/kuccps/programs`).then(r => r.json()),
+  });
+  const { data: kuccpsRecon, isLoading: loadingKuccpsRecon } = useQuery<any[]>({
+    queryKey: ["kuccps-recon"],
+    queryFn: () => fetch(`${BASE}/api/integration/kuccps/reconciliation`).then(r => r.json()),
+  });
+
+  const { data: tscConn, isLoading: loadingTscConn } = useQuery<any>({
+    queryKey: ["tsc-status"],
+    queryFn: () => fetch(`${BASE}/api/integration/tsc/status`).then(r => r.json()),
+  });
+  const { data: tscCounty, isLoading: loadingTscCounty } = useQuery<any[]>({
+    queryKey: ["tsc-county"],
+    queryFn: () => fetch(`${BASE}/api/integration/tsc/deployment-by-county`).then(r => r.json()),
+  });
+  const { data: tscSubjects, isLoading: loadingTscSubjects } = useQuery<any[]>({
+    queryKey: ["tsc-subjects"],
+    queryFn: () => fetch(`${BASE}/api/integration/tsc/subject-shortfalls`).then(r => r.json()),
+  });
+  const { data: tscRecon, isLoading: loadingTscRecon } = useQuery<any[]>({
+    queryKey: ["tsc-recon"],
+    queryFn: () => fetch(`${BASE}/api/integration/tsc/reconciliation`).then(r => r.json()),
+  });
+
   const triggerRerun = async (id: string) => {
     setRerunning(id);
     try {
@@ -128,10 +165,12 @@ export default function Integration() {
   };
 
   const sectionMeta: Record<string, { title: string; description: string }> = {
-    "overview":  { title: "Integration Overview",   description: "Aggregate health of all 14 ingestion pipelines, 47 datasets, and data quality across Bronze, Silver, and Gold layers." },
-    "pipelines": { title: "Pipeline Monitor",        description: "Real-time status of all ingestion and transformation jobs — schedule, latency, SLA compliance, and rerun controls." },
-    "catalog":   { title: "Data Catalog",            description: "Browsable registry of all canonical datasets with field definitions, lineage, ownership, and refresh schedules." },
-    "quality":   { title: "Quality Dashboard",       description: "Completeness, accuracy, timeliness, and consistency scores per dataset — with issue lists and trend indicators." },
+    "overview":  { title: "Integration Overview",           description: "Aggregate health of all 14 ingestion pipelines, 47 datasets, and data quality across Bronze, Silver, and Gold layers." },
+    "pipelines": { title: "Pipeline Monitor",               description: "Real-time status of all ingestion and transformation jobs — schedule, latency, SLA compliance, and rerun controls." },
+    "catalog":   { title: "Data Catalog",                   description: "Browsable registry of all canonical datasets with field definitions, lineage, ownership, and refresh schedules." },
+    "quality":   { title: "Quality Dashboard",              description: "Completeness, accuracy, timeliness, and consistency scores per dataset — with issue lists and trend indicators." },
+    "kuccps":    { title: "KUCCPS Integration Link",        description: "Live data feed from the Kenya Universities & Colleges Central Placement Service — placement cycle analytics, county equity, program demand, and NEMIS reconciliation." },
+    "tsc":       { title: "TSC Integration Link",           description: "Live connection to the Teachers Service Commission HRMS — deployment gaps by county, subject shortfalls, schema drift alerts, and NEMIS cross-system reconciliation." },
   };
   const currentMeta = sectionMeta[section] ?? { title: "Integration & Data Source Layer", description: "" };
 
@@ -534,6 +573,402 @@ export default function Integration() {
               </div>
             </div>
           )}
+        </TabsContent>
+
+        {/* ─── KUCCPS ─── */}
+        <TabsContent value="kuccps" className="space-y-4">
+          {/* Connection Health Banner */}
+          {loadingKuccpsConn ? <Skeleton className="h-24 w-full" /> : kuccpsConn && (
+            <Card className={kuccpsConn.status === "connected" ? "border-l-4 border-l-emerald-500" : "border-l-4 border-l-destructive"}>
+              <CardContent className="pt-4 pb-4">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      {kuccpsConn.status === "connected"
+                        ? <Wifi className="h-4 w-4 text-emerald-400" />
+                        : <WifiOff className="h-4 w-4 text-destructive" />}
+                      <span className="font-semibold text-sm">{kuccpsConn.connectionName}</span>
+                      <Badge variant="outline" className={`text-[10px] font-mono ${kuccpsConn.status === "connected" ? "text-emerald-400 border-emerald-500/30" : "text-destructive border-destructive/30"}`}>
+                        {kuccpsConn.status.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <div className="text-xs font-mono text-muted-foreground">{kuccpsConn.endpoint}</div>
+                    <div className="text-[10px] text-muted-foreground mt-1 flex items-center gap-4 flex-wrap">
+                      <span>Auth: <span className="text-primary">{kuccpsConn.authMethod}</span></span>
+                      <span>Last sync: <span className="text-primary font-mono">{new Date(kuccpsConn.lastSync).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span></span>
+                      <span>Next: <span className="text-muted-foreground">{kuccpsConn.nextScheduled}</span></span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <div className="text-right">
+                      <div className="text-[10px] text-muted-foreground">Active Cycle</div>
+                      <div className="font-semibold text-sm">{kuccpsConn.activeCycle}</div>
+                      <Badge variant="outline" className="text-[10px] text-amber-400 border-amber-500/30 mt-0.5">{kuccpsConn.cycleStatus}</Badge>
+                    </div>
+                  </div>
+                </div>
+                {/* Feed stats */}
+                <div className="grid grid-cols-4 gap-2 mt-3">
+                  {[
+                    { label: "Records Ingested", value: formatNumber(kuccpsConn.totalRecordsIngested), cls: "" },
+                    { label: "Rejected", value: formatNumber(kuccpsConn.recordsRejected), cls: kuccpsConn.recordsRejected > 100 ? "text-destructive" : "text-amber-400" },
+                    { label: "Data Quality", value: `${kuccpsConn.qualityScore}%`, cls: "text-emerald-400" },
+                    { label: "Data Version", value: kuccpsConn.dataVersion, cls: "text-primary" },
+                  ].map(m => (
+                    <div key={m.label} className="bg-secondary/30 rounded p-2">
+                      <div className="text-[10px] text-muted-foreground">{m.label}</div>
+                      <div className={`font-mono text-xs font-semibold ${m.cls}`}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center gap-4 flex-wrap text-[10px] text-muted-foreground">
+                  <span>Fields mapped: <span className="text-primary font-mono">{kuccpsConn.fieldMapping.mappedFields}/{kuccpsConn.fieldMapping.sourceFields}</span></span>
+                  <span>Unmapped: <span className={kuccpsConn.fieldMapping.unmapped > 0 ? "text-amber-400 font-mono" : "text-emerald-400 font-mono"}>{kuccpsConn.fieldMapping.unmapped}</span></span>
+                  <span>Schema drift: <span className={kuccpsConn.schemaDrift ? "text-destructive" : "text-emerald-400"}>{kuccpsConn.schemaDrift ? "DETECTED" : "None"}</span></span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* County Placement Table */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />Placement Outcomes by County — 2024 Main Cycle</CardTitle>
+              <CardDescription className="text-xs">KUCCPS-sourced data · Applicants, placement rates, acceptance rates, and capacity utilisation</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">County</TableHead>
+                    <TableHead className="text-right">Applicants</TableHead>
+                    <TableHead className="text-right">Placed</TableHead>
+                    <TableHead className="text-right">Unplaced</TableHead>
+                    <TableHead>Placement Rate</TableHead>
+                    <TableHead>Acceptance Rate</TableHead>
+                    <TableHead className="text-right">Avg Cutoff</TableHead>
+                    <TableHead>Capacity Used</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {loadingKuccpsCounty ? Array(6).fill(0).map((_, i) => (
+                      <TableRow key={i}><TableCell colSpan={8}><Skeleton className="h-5 w-full" /></TableCell></TableRow>
+                    )) : kuccpsCounty?.map(c => {
+                      const lowPlacement = c.placementRate < 70;
+                      return (
+                        <TableRow key={c.county} className={lowPlacement ? "bg-destructive/5" : ""}>
+                          <TableCell className="pl-6 font-medium text-xs">{c.county}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{formatNumber(c.applicants)}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-emerald-400">{formatNumber(c.placed)}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-destructive">{formatNumber(c.unplaced)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-14 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${c.placementRate >= 85 ? "bg-emerald-500" : c.placementRate >= 70 ? "bg-amber-500" : "bg-destructive"}`}
+                                  style={{ width: `${c.placementRate}%` }} />
+                              </div>
+                              <span className={`font-mono text-xs ${c.placementRate >= 85 ? "text-emerald-400" : c.placementRate >= 70 ? "text-amber-400" : "text-destructive"}`}>{c.placementRate}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-14 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className="h-full bg-primary rounded-full" style={{ width: `${c.acceptanceRate}%` }} />
+                              </div>
+                              <span className="font-mono text-xs text-primary">{c.acceptanceRate}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">{c.avgCutoff}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-14 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${c.capacityUsed >= 90 ? "bg-amber-500" : "bg-emerald-500"}`}
+                                  style={{ width: `${c.capacityUsed}%` }} />
+                              </div>
+                              <span className="font-mono text-xs text-muted-foreground">{c.capacityUsed}%</span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Programs + Reconciliation */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><BookOpen className="h-4 w-4 text-primary" />Programme Category Demand</CardTitle>
+                <CardDescription className="text-xs">Offers vs acceptances · cutoff points and demand ratio</CardDescription>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Category</TableHead>
+                    <TableHead className="text-right">Offered</TableHead>
+                    <TableHead className="text-right">Accepted</TableHead>
+                    <TableHead>Acceptance</TableHead>
+                    <TableHead className="text-right">Demand ×</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {loadingKuccpsPrograms ? Array(5).fill(0).map((_, i) => (
+                      <TableRow key={i}><TableCell colSpan={5}><Skeleton className="h-5 w-full" /></TableCell></TableRow>
+                    )) : kuccpsPrograms?.map(p => (
+                      <TableRow key={p.category}>
+                        <TableCell className="pl-6 text-xs font-medium">{p.category}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(p.offered)}</TableCell>
+                        <TableCell className="text-right font-mono text-xs text-emerald-400">{formatNumber(p.accepted)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full ${p.acceptanceRate >= 90 ? "bg-emerald-500" : p.acceptanceRate >= 75 ? "bg-amber-500" : "bg-destructive"}`}
+                                style={{ width: `${p.acceptanceRate}%` }} />
+                            </div>
+                            <span className="font-mono text-xs text-muted-foreground">{p.acceptanceRate}%</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
+                          <span className={p.demandRatio >= 3 ? "text-destructive" : p.demandRatio >= 2 ? "text-amber-400" : "text-emerald-400"}>
+                            {p.demandRatio}×
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><ArrowRightLeft className="h-4 w-4 text-amber-500" />NEMIS ↔ KUCCPS Reconciliation</CardTitle>
+                <CardDescription className="text-xs">Cross-system data integrity checks — placement feed vs NEMIS learner records</CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2">
+                {loadingKuccpsRecon ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-12 w-full" />) :
+                kuccpsRecon?.map((r, i) => {
+                  const sevColor = r.severity === "critical" ? "border-l-destructive bg-destructive/5"
+                    : r.severity === "high" ? "border-l-orange-500 bg-orange-500/5"
+                    : r.severity === "warning" ? "border-l-amber-500 bg-amber-500/5"
+                    : "border-l-blue-500/50 bg-blue-500/5";
+                  const statusColor = r.status === "corrected" ? "text-emerald-400" : r.status === "expected" ? "text-muted-foreground" : r.status === "investigating" ? "text-amber-400" : "text-destructive";
+                  return (
+                    <div key={i} className={`border-l-4 rounded-r p-2.5 ${sevColor}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs">{r.issue}</span>
+                        <div className="shrink-0 flex flex-col items-end gap-1">
+                          <span className="font-mono text-xs text-destructive">{formatNumber(r.count)}</span>
+                          <span className={`text-[10px] font-mono uppercase ${statusColor}`}>{r.status.replace(/_/g, " ")}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* ─── TSC ─── */}
+        <TabsContent value="tsc" className="space-y-4">
+          {/* Connection Health Banner */}
+          {loadingTscConn ? <Skeleton className="h-28 w-full" /> : tscConn && (
+            <Card className={tscConn.status === "connected" ? "border-l-4 border-l-emerald-500" : "border-l-4 border-l-amber-500"}>
+              <CardContent className="pt-4 pb-4">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      {tscConn.status === "connected"
+                        ? <Wifi className="h-4 w-4 text-emerald-400" />
+                        : <Activity className="h-4 w-4 text-amber-400" />}
+                      <span className="font-semibold text-sm">{tscConn.connectionName}</span>
+                      <Badge variant="outline" className={`text-[10px] font-mono ${tscConn.status === "connected" ? "text-emerald-400 border-emerald-500/30" : "text-amber-400 border-amber-500/30"}`}>
+                        {tscConn.status.toUpperCase()}
+                      </Badge>
+                      {tscConn.schemaDrift && (
+                        <Badge variant="outline" className="text-[10px] font-mono text-destructive border-destructive/30">
+                          SCHEMA DRIFT
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-xs font-mono text-muted-foreground">{tscConn.endpoint}</div>
+                    {tscConn.warningMessage && (
+                      <div className="mt-2 text-[10px] text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded p-2 leading-relaxed">
+                        <AlertCircle className="h-3 w-3 inline mr-1" />{tscConn.warningMessage}
+                      </div>
+                    )}
+                    {tscConn.schemaDrift && tscConn.schemaDriftFields.length > 0 && (
+                      <div className="mt-2 flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] text-muted-foreground">Affected fields:</span>
+                        {tscConn.schemaDriftFields.map((f: string) => (
+                          <code key={f} className="text-[10px] bg-destructive/10 text-destructive px-1.5 py-0.5 rounded font-mono">{f}</code>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0 flex flex-col items-end gap-1">
+                    <div className="text-[10px] text-muted-foreground">Last sync: <span className="text-primary font-mono">{new Date(tscConn.lastSync).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+                    <div className="text-[10px] text-muted-foreground">Schedule: <span className="text-muted-foreground">{tscConn.nextScheduled}</span></div>
+                    <div className="text-[10px] text-muted-foreground">Quality: <span className="text-emerald-400 font-mono">{tscConn.qualityScore}%</span></div>
+                    <div className="text-[10px] text-muted-foreground">Auth: <span className="text-muted-foreground">{tscConn.authMethod}</span></div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-2 mt-3">
+                  {[
+                    { label: "Records Ingested", value: formatNumber(tscConn.totalRecordsIngested), cls: "" },
+                    { label: "Rejected", value: formatNumber(tscConn.recordsRejected), cls: "text-destructive" },
+                    { label: "Fields Mapped", value: `${tscConn.fieldMapping.mappedFields}/${tscConn.fieldMapping.sourceFields}`, cls: "text-primary" },
+                    { label: "Unmapped Fields", value: String(tscConn.fieldMapping.unmapped), cls: tscConn.fieldMapping.unmapped > 0 ? "text-amber-400" : "text-emerald-400" },
+                  ].map(m => (
+                    <div key={m.label} className="bg-secondary/30 rounded p-2">
+                      <div className="text-[10px] text-muted-foreground">{m.label}</div>
+                      <div className={`font-mono text-xs font-semibold ${m.cls}`}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Deployment by County */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2"><Users className="h-4 w-4 text-primary" />Teacher Deployment by County — TSC HRMS</CardTitle>
+              <CardDescription className="text-xs">Approved vs deployed posts · deployment gap · pupil-teacher ratio vs target</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">County</TableHead>
+                    <TableHead className="text-right">Approved</TableHead>
+                    <TableHead className="text-right">Deployed</TableHead>
+                    <TableHead className="text-right">Gap</TableHead>
+                    <TableHead>Gap %</TableHead>
+                    <TableHead>PTR</TableHead>
+                    <TableHead>Subject Gaps</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {loadingTscCounty ? Array(6).fill(0).map((_, i) => (
+                      <TableRow key={i}><TableCell colSpan={7}><Skeleton className="h-5 w-full" /></TableCell></TableRow>
+                    )) : tscCounty?.map(c => {
+                      const critical = c.gapPct >= 25;
+                      const high = c.gapPct >= 10;
+                      return (
+                        <TableRow key={c.county} className={critical ? "bg-destructive/5" : high ? "bg-amber-500/5" : ""}>
+                          <TableCell className="pl-6 font-medium text-xs">{c.county}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{formatNumber(c.approved)}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{formatNumber(c.deployed)}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-destructive">{formatNumber(c.gap)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${critical ? "bg-destructive" : high ? "bg-amber-500" : "bg-emerald-500"}`}
+                                  style={{ width: `${Math.min(c.gapPct, 100)}%` }} />
+                              </div>
+                              <span className={`font-mono text-xs ${critical ? "text-destructive" : high ? "text-amber-400" : "text-emerald-400"}`}>{c.gapPct}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className={`font-mono text-xs ${c.ptr > 55 ? "text-destructive" : c.ptr > 40 ? "text-amber-400" : "text-emerald-400"}`}>{c.ptr}:1</span>
+                            <span className="text-[10px] text-muted-foreground ml-1">/ 40:1</span>
+                          </TableCell>
+                          <TableCell>
+                            {c.subject_gaps.length === 0
+                              ? <span className="text-[10px] text-emerald-400">None</span>
+                              : <div className="flex flex-wrap gap-1">
+                                {c.subject_gaps.slice(0, 3).map((s: string) => (
+                                  <Badge key={s} variant="outline" className="text-[10px] text-destructive border-destructive/30">{s}</Badge>
+                                ))}
+                                {c.subject_gaps.length > 3 && <Badge variant="outline" className="text-[10px] text-muted-foreground">+{c.subject_gaps.length - 3}</Badge>}
+                              </div>
+                            }
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Subject Shortfalls + Reconciliation */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><AlertCircle className="h-4 w-4 text-destructive" />National Subject Teacher Shortfalls</CardTitle>
+                <CardDescription className="text-xs">TSC data — required vs deployed by subject area</CardDescription>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Subject</TableHead>
+                    <TableHead className="text-right">Required</TableHead>
+                    <TableHead className="text-right">Deployed</TableHead>
+                    <TableHead>Gap %</TableHead>
+                    <TableHead className="text-right pr-6">Worst County</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {loadingTscSubjects ? Array(5).fill(0).map((_, i) => (
+                      <TableRow key={i}><TableCell colSpan={5}><Skeleton className="h-5 w-full" /></TableCell></TableRow>
+                    )) : tscSubjects?.sort((a, b) => b.pctGap - a.pctGap).map(s => (
+                      <TableRow key={s.subject}>
+                        <TableCell className="pl-6 text-xs font-medium">{s.subject}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(s.requiredTeachers)}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(s.deployed)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full ${s.pctGap >= 20 ? "bg-destructive" : s.pctGap >= 10 ? "bg-amber-500" : "bg-emerald-500"}`}
+                                style={{ width: `${Math.min(s.pctGap, 100)}%` }} />
+                            </div>
+                            <span className={`font-mono text-xs ${s.pctGap >= 20 ? "text-destructive" : s.pctGap >= 10 ? "text-amber-400" : "text-emerald-400"}`}>{s.pctGap}%</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right text-xs text-muted-foreground pr-6">
+                          {s.worstCounty} <span className="text-destructive font-mono">−{formatNumber(s.worstCountyGap)}</span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><ArrowRightLeft className="h-4 w-4 text-amber-500" />TSC ↔ NEMIS Reconciliation</CardTitle>
+                <CardDescription className="text-xs">Cross-system teacher record integrity issues and resolution status</CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2">
+                {loadingTscRecon ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-14 w-full" />) :
+                tscRecon?.map((r, i) => {
+                  const sevColor = r.severity === "critical" ? "border-l-destructive bg-destructive/5"
+                    : r.severity === "high" ? "border-l-orange-500 bg-orange-500/5"
+                    : r.severity === "warning" ? "border-l-amber-500 bg-amber-500/5"
+                    : "border-l-blue-500/50 bg-blue-500/5";
+                  const statusColor = r.status === "resolved" ? "text-emerald-400" : r.status === "open" ? "text-destructive" : r.status === "investigating" ? "text-amber-400" : "text-blue-400";
+                  return (
+                    <div key={i} className={`border-l-4 rounded-r p-2.5 ${sevColor}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <div className="text-xs mb-0.5">{r.issue}</div>
+                          <div className="text-[10px] text-muted-foreground leading-relaxed">{r.action}</div>
+                        </div>
+                        <div className="shrink-0 flex flex-col items-end gap-1">
+                          <span className="font-mono text-xs text-destructive">{formatNumber(r.count)}</span>
+                          <span className={`text-[10px] font-mono uppercase ${statusColor}`}>{r.status.replace(/_/g, " ")}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
       </Tabs>
