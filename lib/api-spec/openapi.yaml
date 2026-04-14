@@ -1,22 +1,45 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Education Integrity & Capacity Intelligence Layer API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: dashboard
+    description: Executive dashboard and KPIs
+  - name: enrollment
+    description: Enrollment integrity and validation (Module 01)
+  - name: attrition
+    description: Attrition and transition intelligence (Module 02)
+  - name: capacity
+    description: Capacity utilization and infrastructure (Module 03)
+  - name: ghost
+    description: Ghost school and learner detection (Module 04)
+  - name: funding
+    description: Capitation and funding alignment (Module 05)
+  - name: reconciliation
+    description: Cross-system reconciliation engine (Module 06)
+  - name: placement
+    description: University placement and capacity intelligence (Module 07)
+  - name: skills
+    description: Skills demand and workforce alignment (Module 08)
+  - name: equity
+    description: Equity and geographic intelligence (Module 09)
+  - name: executive
+    description: Executive decision support and briefing (Module 10)
+  - name: audit
+    description: Audit, compliance and investigation (Module 11)
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +47,661 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Dashboard
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get executive dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/kpis:
+    get:
+      operationId: getDashboardKpis
+      tags: [dashboard]
+      summary: Get all KPI metrics
+      responses:
+        "200":
+          description: KPI list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KpiMetric"
+
+  /dashboard/alerts:
+    get:
+      operationId: getDashboardAlerts
+      tags: [dashboard]
+      summary: Get active RAG alerts
+      responses:
+        "200":
+          description: Alert list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /dashboard/risk-map:
+    get:
+      operationId: getDashboardRiskMap
+      tags: [dashboard]
+      summary: Get national risk heatmap data by county
+      responses:
+        "200":
+          description: Risk map
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CountyRiskEntry"
+
+  # Module 01 - Enrollment
+  /enrollment/anomalies:
+    get:
+      operationId: getEnrollmentAnomalies
+      tags: [enrollment]
+      summary: Get enrollment anomalies
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [school, subcounty, county]
+        - name: riskLevel
+          in: query
+          schema:
+            type: string
+            enum: [high, medium, low]
+      responses:
+        "200":
+          description: Anomaly list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EnrollmentAnomaly"
+
+  /enrollment/duplicates:
+    get:
+      operationId: getEnrollmentDuplicates
+      tags: [enrollment]
+      summary: Get duplicate learner records
+      responses:
+        "200":
+          description: Duplicate list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DuplicateLearner"
+
+  /enrollment/integrity-scores:
+    get:
+      operationId: getEnrollmentIntegrityScores
+      tags: [enrollment]
+      summary: Get integrity scores by school or county
+      responses:
+        "200":
+          description: Integrity scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IntegrityScore"
+
+  /enrollment/stats:
+    get:
+      operationId: getEnrollmentStats
+      tags: [enrollment]
+      summary: Get enrollment statistics summary
+      responses:
+        "200":
+          description: Enrollment stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentStats"
+
+  # Module 02 - Attrition
+  /attrition/cohorts:
+    get:
+      operationId: getAttritionCohorts
+      tags: [attrition]
+      summary: Get cohort progression data
+      responses:
+        "200":
+          description: Cohort list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CohortProgression"
+
+  /attrition/hotspots:
+    get:
+      operationId: getAttritionHotspots
+      tags: [attrition]
+      summary: Get attrition hotspot regions
+      responses:
+        "200":
+          description: Hotspot list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttritionHotspot"
+
+  /attrition/transition-rates:
+    get:
+      operationId: getTransitionRates
+      tags: [attrition]
+      summary: Get transition rates across education levels
+      responses:
+        "200":
+          description: Transition rates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransitionRate"
+
+  /attrition/early-warnings:
+    get:
+      operationId: getEarlyWarnings
+      tags: [attrition]
+      summary: Get early warning alerts for high-risk schools
+      responses:
+        "200":
+          description: Early warnings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EarlyWarning"
+
+  # Module 03 - Capacity
+  /capacity/utilization:
+    get:
+      operationId: getCapacityUtilization
+      tags: [capacity]
+      summary: Get capacity utilization by institution
+      responses:
+        "200":
+          description: Capacity data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapacityRecord"
+
+  /capacity/overcrowded:
+    get:
+      operationId: getOvercrowdedInstitutions
+      tags: [capacity]
+      summary: Get list of overcrowded institutions
+      responses:
+        "200":
+          description: Overcrowded list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapacityRecord"
+
+  /capacity/underutilized:
+    get:
+      operationId: getUnderutilizedInstitutions
+      tags: [capacity]
+      summary: Get list of underutilized institutions
+      responses:
+        "200":
+          description: Underutilized list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CapacityRecord"
+
+  /capacity/stats:
+    get:
+      operationId: getCapacityStats
+      tags: [capacity]
+      summary: Get capacity utilization summary statistics
+      responses:
+        "200":
+          description: Capacity stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapacityStats"
+
+  # Module 04 - Ghost Detection
+  /ghost/schools:
+    get:
+      operationId: getGhostSchools
+      tags: [ghost]
+      summary: Get flagged ghost schools
+      parameters:
+        - name: riskLevel
+          in: query
+          schema:
+            type: string
+            enum: [high, medium, low]
+      responses:
+        "200":
+          description: Ghost school list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GhostSchool"
+
+  /ghost/learners:
+    get:
+      operationId: getGhostLearners
+      tags: [ghost]
+      summary: Get flagged ghost/duplicate learners
+      responses:
+        "200":
+          description: Ghost learner list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GhostLearner"
+
+  /ghost/stats:
+    get:
+      operationId: getGhostStats
+      tags: [ghost]
+      summary: Get ghost detection summary statistics
+      responses:
+        "200":
+          description: Ghost stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GhostStats"
+
+  # Module 05 - Funding
+  /funding/alignment:
+    get:
+      operationId: getFundingAlignment
+      tags: [funding]
+      summary: Get funding vs enrollment alignment by school
+      responses:
+        "200":
+          description: Funding alignment data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FundingRecord"
+
+  /funding/discrepancies:
+    get:
+      operationId: getFundingDiscrepancies
+      tags: [funding]
+      summary: Get significant funding discrepancies
+      responses:
+        "200":
+          description: Discrepancy list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FundingRecord"
+
+  /funding/stats:
+    get:
+      operationId: getFundingStats
+      tags: [funding]
+      summary: Get funding alignment summary statistics
+      responses:
+        "200":
+          description: Funding stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FundingStats"
+
+  # Module 06 - Reconciliation
+  /reconciliation/discrepancies:
+    get:
+      operationId: getReconciliationDiscrepancies
+      tags: [reconciliation]
+      summary: Get cross-system discrepancies
+      responses:
+        "200":
+          description: Discrepancy list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReconciliationDiscrepancy"
+
+  /reconciliation/confidence-index:
+    get:
+      operationId: getDataConfidenceIndex
+      tags: [reconciliation]
+      summary: Get data confidence index by system
+      responses:
+        "200":
+          description: Confidence index
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DataConfidenceEntry"
+
+  /reconciliation/stats:
+    get:
+      operationId: getReconciliationStats
+      tags: [reconciliation]
+      summary: Get reconciliation summary statistics
+      responses:
+        "200":
+          description: Reconciliation stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationStats"
+
+  # Module 07 - University Placement
+  /placement/demand-capacity:
+    get:
+      operationId: getPlacementDemandCapacity
+      tags: [placement]
+      summary: Get program demand vs capacity analysis
+      responses:
+        "200":
+          description: Demand-capacity data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlacementProgram"
+
+  /placement/outcomes:
+    get:
+      operationId: getPlacementOutcomes
+      tags: [placement]
+      summary: Get placement to enrollment conversion rates
+      responses:
+        "200":
+          description: Placement outcomes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlacementOutcome"
+
+  /placement/stats:
+    get:
+      operationId: getPlacementStats
+      tags: [placement]
+      summary: Get placement summary statistics
+      responses:
+        "200":
+          description: Placement stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlacementStats"
+
+  # Module 08 - Skills Alignment
+  /skills/gap-analysis:
+    get:
+      operationId: getSkillsGapAnalysis
+      tags: [skills]
+      summary: Get skills supply vs demand gap analysis
+      responses:
+        "200":
+          description: Skills gap data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillsGapEntry"
+
+  /skills/alignment-index:
+    get:
+      operationId: getSkillsAlignmentIndex
+      tags: [skills]
+      summary: Get skills alignment index by sector
+      responses:
+        "200":
+          description: Alignment index
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillsAlignmentEntry"
+
+  /skills/stats:
+    get:
+      operationId: getSkillsStats
+      tags: [skills]
+      summary: Get skills alignment summary stats
+      responses:
+        "200":
+          description: Skills stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillsStats"
+
+  # Module 09 - Equity
+  /equity/regional-scores:
+    get:
+      operationId: getEquityRegionalScores
+      tags: [equity]
+      summary: Get equity scores by region
+      responses:
+        "200":
+          description: Regional equity scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EquityRegion"
+
+  /equity/gender-parity:
+    get:
+      operationId: getGenderParity
+      tags: [equity]
+      summary: Get gender parity indicators by region
+      responses:
+        "200":
+          description: Gender parity data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenderParityEntry"
+
+  /equity/underserved:
+    get:
+      operationId: getUnderservedRegions
+      tags: [equity]
+      summary: Get list of underserved regions for intervention
+      responses:
+        "200":
+          description: Underserved regions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EquityRegion"
+
+  /equity/stats:
+    get:
+      operationId: getEquityStats
+      tags: [equity]
+      summary: Get equity summary statistics
+      responses:
+        "200":
+          description: Equity stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EquityStats"
+
+  # Module 10 - Executive
+  /executive/briefs:
+    get:
+      operationId: getExecutiveBriefs
+      tags: [executive]
+      summary: Get recent executive briefs
+      responses:
+        "200":
+          description: Briefs list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExecutiveBrief"
+
+  /executive/scenarios:
+    get:
+      operationId: getExecutiveScenarios
+      tags: [executive]
+      summary: Get policy scenario models
+      responses:
+        "200":
+          description: Scenario list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PolicyScenario"
+
+  /executive/decisions:
+    get:
+      operationId: getExecutiveDecisions
+      tags: [executive]
+      summary: Get logged executive decisions
+      responses:
+        "200":
+          description: Decision list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExecutiveDecision"
+
+  # Module 11 - Audit
+  /audit/cases:
+    get:
+      operationId: getAuditCases
+      tags: [audit]
+      summary: Get audit cases
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, under_review, field_verification, resolved, escalated, closed]
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [critical, high, medium, low]
+      responses:
+        "200":
+          description: Case list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditCase"
+
+  /audit/cases/{id}:
+    get:
+      operationId: getAuditCase
+      tags: [audit]
+      summary: Get single audit case detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Case detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditCase"
+
+  /audit/stats:
+    get:
+      operationId: getAuditStats
+      tags: [audit]
+      summary: Get audit compliance statistics
+      responses:
+        "200":
+          description: Audit stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStats"
+
+  /audit/compliance-scorecard:
+    get:
+      operationId: getComplianceScorecard
+      tags: [audit]
+      summary: Get compliance scorecard by county
+      responses:
+        "200":
+          description: Compliance scorecard
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComplianceScorecardEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +709,836 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    DashboardSummary:
+      type: object
+      properties:
+        totalSchools:
+          type: integer
+        totalLearners:
+          type: integer
+        highRiskSchools:
+          type: integer
+        openAuditCases:
+          type: integer
+        dataConfidenceScore:
+          type: number
+        enrollmentIntegrityIndex:
+          type: number
+        fundingAlignmentVariance:
+          type: number
+        equityIndex:
+          type: number
+        lastUpdated:
+          type: string
+      required: [totalSchools, totalLearners, highRiskSchools, openAuditCases, dataConfidenceScore, enrollmentIntegrityIndex, fundingAlignmentVariance, equityIndex, lastUpdated]
+
+    KpiMetric:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+        ragStatus:
+          type: string
+          enum: [red, amber, green]
+        trend:
+          type: string
+          enum: [up, down, stable]
+        trendValue:
+          type: number
+        module:
+          type: string
+        description:
+          type: string
+      required: [id, name, value, unit, ragStatus, trend, trendValue, module, description]
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        module:
+          type: string
+        region:
+          type: string
+        timestamp:
+          type: string
+        financialExposure:
+          type: number
+      required: [id, title, description, severity, module, region, timestamp]
+
+    CountyRiskEntry:
+      type: object
+      properties:
+        county:
+          type: string
+        riskScore:
+          type: number
+        riskLevel:
+          type: string
+          enum: [high, medium, low]
+        enrollmentRisk:
+          type: number
+        fundingRisk:
+          type: number
+        ghostRisk:
+          type: number
+        capacityRisk:
+          type: number
+      required: [county, riskScore, riskLevel, enrollmentRisk, fundingRisk, ghostRisk, capacityRisk]
+
+    EnrollmentAnomaly:
+      type: object
+      properties:
+        id:
+          type: string
+        schoolName:
+          type: string
+        county:
+          type: string
+        subcounty:
+          type: string
+        anomalyType:
+          type: string
+        currentEnrollment:
+          type: integer
+        previousEnrollment:
+          type: integer
+        changePercent:
+          type: number
+        riskLevel:
+          type: string
+          enum: [high, medium, low]
+        flaggedDate:
+          type: string
+        status:
+          type: string
+      required: [id, schoolName, county, subcounty, anomalyType, currentEnrollment, previousEnrollment, changePercent, riskLevel, flaggedDate, status]
+
+    DuplicateLearner:
+      type: object
+      properties:
+        id:
+          type: string
+        learnerName:
+          type: string
+        schoolA:
+          type: string
+        schoolB:
+          type: string
+        county:
+          type: string
+        confidenceScore:
+          type: number
+        matchBasis:
+          type: string
+        status:
+          type: string
+      required: [id, learnerName, schoolA, schoolB, county, confidenceScore, matchBasis, status]
+
+    IntegrityScore:
+      type: object
+      properties:
+        entityId:
+          type: string
+        entityName:
+          type: string
+        entityType:
+          type: string
+          enum: [school, subcounty, county]
+        score:
+          type: number
+        confidence:
+          type: string
+          enum: [high, medium, low]
+        lastValidated:
+          type: string
+      required: [entityId, entityName, entityType, score, confidence, lastValidated]
+
+    EnrollmentStats:
+      type: object
+      properties:
+        totalAnomalies:
+          type: integer
+        highRisk:
+          type: integer
+        mediumRisk:
+          type: integer
+        duplicateRecords:
+          type: integer
+        avgIntegrityScore:
+          type: number
+        schoolsValidated:
+          type: integer
+      required: [totalAnomalies, highRisk, mediumRisk, duplicateRecords, avgIntegrityScore, schoolsValidated]
+
+    CohortProgression:
+      type: object
+      properties:
+        id:
+          type: string
+        cohortYear:
+          type: integer
+        level:
+          type: string
+        county:
+          type: string
+        startCount:
+          type: integer
+        currentCount:
+          type: integer
+        attritionRate:
+          type: number
+        transitionRate:
+          type: number
+      required: [id, cohortYear, level, county, startCount, currentCount, attritionRate, transitionRate]
+
+    AttritionHotspot:
+      type: object
+      properties:
+        id:
+          type: string
+        region:
+          type: string
+        county:
+          type: string
+        attritionRate:
+          type: number
+        affectedLearners:
+          type: integer
+        primaryCause:
+          type: string
+        riskLevel:
+          type: string
+          enum: [high, medium, low]
+      required: [id, region, county, attritionRate, affectedLearners, primaryCause, riskLevel]
+
+    TransitionRate:
+      type: object
+      properties:
+        id:
+          type: string
+        fromLevel:
+          type: string
+        toLevel:
+          type: string
+        county:
+          type: string
+        rate:
+          type: number
+        nationalAverage:
+          type: number
+        deviation:
+          type: number
+        year:
+          type: integer
+      required: [id, fromLevel, toLevel, county, rate, nationalAverage, deviation, year]
+
+    EarlyWarning:
+      type: object
+      properties:
+        id:
+          type: string
+        schoolName:
+          type: string
+        county:
+          type: string
+        warningType:
+          type: string
+        riskScore:
+          type: number
+        affectedLearners:
+          type: integer
+        recommendedAction:
+          type: string
+        flaggedDate:
+          type: string
+      required: [id, schoolName, county, warningType, riskScore, affectedLearners, recommendedAction, flaggedDate]
+
+    CapacityRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        institutionName:
+          type: string
+        county:
+          type: string
+        level:
+          type: string
+        approvedCapacity:
+          type: integer
+        currentEnrollment:
+          type: integer
+        utilizationRate:
+          type: number
+        classrooms:
+          type: integer
+        learnersPerClassroom:
+          type: number
+        teacherRatio:
+          type: number
+        status:
+          type: string
+          enum: [optimal, overstretched, underutilized]
+      required: [id, institutionName, county, level, approvedCapacity, currentEnrollment, utilizationRate, classrooms, learnersPerClassroom, teacherRatio, status]
+
+    CapacityStats:
+      type: object
+      properties:
+        totalInstitutions:
+          type: integer
+        overcrowded:
+          type: integer
+        underutilized:
+          type: integer
+        optimal:
+          type: integer
+        avgUtilizationRate:
+          type: number
+        learnersOverCapacity:
+          type: integer
+      required: [totalInstitutions, overcrowded, underutilized, optimal, avgUtilizationRate, learnersOverCapacity]
+
+    GhostSchool:
+      type: object
+      properties:
+        id:
+          type: string
+        schoolName:
+          type: string
+        county:
+          type: string
+        subcounty:
+          type: string
+        riskScore:
+          type: number
+        riskLevel:
+          type: string
+          enum: [high, medium, low]
+        flaggedReasons:
+          type: array
+          items:
+            type: string
+        reportedEnrollment:
+          type: integer
+        verifiedTeachers:
+          type: integer
+        fundingReceived:
+          type: number
+        financialExposure:
+          type: number
+        status:
+          type: string
+      required: [id, schoolName, county, subcounty, riskScore, riskLevel, flaggedReasons, reportedEnrollment, verifiedTeachers, fundingReceived, financialExposure, status]
+
+    GhostLearner:
+      type: object
+      properties:
+        id:
+          type: string
+        referenceId:
+          type: string
+        school:
+          type: string
+        county:
+          type: string
+        detectionMethod:
+          type: string
+        confidenceScore:
+          type: number
+        financialImpact:
+          type: number
+        status:
+          type: string
+      required: [id, referenceId, school, county, detectionMethod, confidenceScore, financialImpact, status]
+
+    GhostStats:
+      type: object
+      properties:
+        flaggedSchools:
+          type: integer
+        highRiskSchools:
+          type: integer
+        totalFinancialExposure:
+          type: number
+        suspectedGhostLearners:
+          type: integer
+        casesUnderInvestigation:
+          type: integer
+        resolvedCases:
+          type: integer
+      required: [flaggedSchools, highRiskSchools, totalFinancialExposure, suspectedGhostLearners, casesUnderInvestigation, resolvedCases]
+
+    FundingRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        schoolName:
+          type: string
+        county:
+          type: string
+        level:
+          type: string
+        verifiedEnrollment:
+          type: integer
+        expectedFunding:
+          type: number
+        actualFunding:
+          type: number
+        variance:
+          type: number
+        variancePercent:
+          type: number
+        riskLevel:
+          type: string
+          enum: [high, medium, low]
+        period:
+          type: string
+      required: [id, schoolName, county, level, verifiedEnrollment, expectedFunding, actualFunding, variance, variancePercent, riskLevel, period]
+
+    FundingStats:
+      type: object
+      properties:
+        totalBudget:
+          type: number
+        totalDisbursed:
+          type: number
+        totalVariance:
+          type: number
+        overfundedInstitutions:
+          type: integer
+        underfundedInstitutions:
+          type: integer
+        estimatedLeakage:
+          type: number
+        avgVariancePercent:
+          type: number
+      required: [totalBudget, totalDisbursed, totalVariance, overfundedInstitutions, underfundedInstitutions, estimatedLeakage, avgVariancePercent]
+
+    ReconciliationDiscrepancy:
+      type: object
+      properties:
+        id:
+          type: string
+        sourceSystem:
+          type: string
+        targetSystem:
+          type: string
+        entityType:
+          type: string
+        entityName:
+          type: string
+        discrepancyType:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        status:
+          type: string
+          enum: [detected, under_review, resolved, escalated]
+        detectedDate:
+          type: string
+      required: [id, sourceSystem, targetSystem, entityType, entityName, discrepancyType, severity, status, detectedDate]
+
+    DataConfidenceEntry:
+      type: object
+      properties:
+        system:
+          type: string
+        confidenceScore:
+          type: number
+        level:
+          type: string
+          enum: [high, medium, low]
+        completeness:
+          type: number
+        consistency:
+          type: number
+        lastReconciled:
+          type: string
+      required: [system, confidenceScore, level, completeness, consistency, lastReconciled]
+
+    ReconciliationStats:
+      type: object
+      properties:
+        totalDiscrepancies:
+          type: integer
+        resolvedDiscrepancies:
+          type: integer
+        criticalDiscrepancies:
+          type: integer
+        overallConfidenceScore:
+          type: number
+        systemsReconciled:
+          type: integer
+        lastRunDate:
+          type: string
+      required: [totalDiscrepancies, resolvedDiscrepancies, criticalDiscrepancies, overallConfidenceScore, systemsReconciled, lastRunDate]
+
+    PlacementProgram:
+      type: object
+      properties:
+        id:
+          type: string
+        programName:
+          type: string
+        institution:
+          type: string
+        county:
+          type: string
+        approvedCapacity:
+          type: integer
+        applications:
+          type: integer
+        placements:
+          type: integer
+        enrollments:
+          type: integer
+        fillRate:
+          type: number
+        demandRatio:
+          type: number
+        riskLevel:
+          type: string
+          enum: [high, medium, low]
+      required: [id, programName, institution, county, approvedCapacity, applications, placements, enrollments, fillRate, demandRatio, riskLevel]
+
+    PlacementOutcome:
+      type: object
+      properties:
+        id:
+          type: string
+        institution:
+          type: string
+        county:
+          type: string
+        cycle:
+          type: string
+        offeredPlacements:
+          type: integer
+        acceptedPlacements:
+          type: integer
+        enrolledStudents:
+          type: integer
+        conversionRate:
+          type: number
+        dropoffRate:
+          type: number
+      required: [id, institution, county, cycle, offeredPlacements, acceptedPlacements, enrolledStudents, conversionRate, dropoffRate]
+
+    PlacementStats:
+      type: object
+      properties:
+        totalPlacements:
+          type: integer
+        conversionRate:
+          type: number
+        overSubscribedPrograms:
+          type: integer
+        underSubscribedPrograms:
+          type: integer
+        avgFillRate:
+          type: number
+        placementLeakage:
+          type: integer
+      required: [totalPlacements, conversionRate, overSubscribedPrograms, underSubscribedPrograms, avgFillRate, placementLeakage]
+
+    SkillsGapEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        sector:
+          type: string
+        discipline:
+          type: string
+        annualGraduates:
+          type: integer
+        marketDemand:
+          type: integer
+        gapCount:
+          type: integer
+        gapType:
+          type: string
+          enum: [shortage, oversupply, balanced]
+        region:
+          type: string
+      required: [id, sector, discipline, annualGraduates, marketDemand, gapCount, gapType, region]
+
+    SkillsAlignmentEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        sector:
+          type: string
+        alignmentScore:
+          type: number
+        alignmentStatus:
+          type: string
+          enum: [aligned, moderate_mismatch, severe_mismatch]
+        trend:
+          type: string
+          enum: [improving, worsening, stable]
+        keyShortages:
+          type: array
+          items:
+            type: string
+        keyOversupply:
+          type: array
+          items:
+            type: string
+      required: [id, sector, alignmentScore, alignmentStatus, trend, keyShortages, keyOversupply]
+
+    SkillsStats:
+      type: object
+      properties:
+        sectorsAnalyzed:
+          type: integer
+        severelyMisaligned:
+          type: integer
+        criticalShortages:
+          type: integer
+        criticalOversupply:
+          type: integer
+        nationalAlignmentIndex:
+          type: number
+      required: [sectorsAnalyzed, severelyMisaligned, criticalShortages, criticalOversupply, nationalAlignmentIndex]
+
+    EquityRegion:
+      type: object
+      properties:
+        id:
+          type: string
+        region:
+          type: string
+        county:
+          type: string
+        equityScore:
+          type: number
+        equityLevel:
+          type: string
+          enum: [high_equity, moderate_disparity, severe_disparity]
+        enrollmentDensity:
+          type: number
+        genderParityIndex:
+          type: number
+        teacherRatio:
+          type: number
+        fundingPerLearner:
+          type: number
+        isASAL:
+          type: boolean
+      required: [id, region, county, equityScore, equityLevel, enrollmentDensity, genderParityIndex, teacherRatio, fundingPerLearner, isASAL]
+
+    GenderParityEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        county:
+          type: string
+        level:
+          type: string
+        maleEnrollment:
+          type: integer
+        femaleEnrollment:
+          type: integer
+        parityIndex:
+          type: number
+        trend:
+          type: string
+          enum: [improving, worsening, stable]
+        year:
+          type: integer
+      required: [id, county, level, maleEnrollment, femaleEnrollment, parityIndex, trend, year]
+
+    EquityStats:
+      type: object
+      properties:
+        regionsAnalyzed:
+          type: integer
+        severeDisparityRegions:
+          type: integer
+        asalRegions:
+          type: integer
+        avgGenderParityIndex:
+          type: number
+        nationalEquityScore:
+          type: number
+        underservedLearners:
+          type: integer
+      required: [regionsAnalyzed, severeDisparityRegions, asalRegions, avgGenderParityIndex, nationalEquityScore, underservedLearners]
+
+    ExecutiveBrief:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+          enum: [weekly_ps, monthly_pack, cabinet_note, treasury_note]
+        period:
+          type: string
+        status:
+          type: string
+          enum: [draft, approved, published]
+        keyFindings:
+          type: array
+          items:
+            type: string
+        topRisks:
+          type: array
+          items:
+            type: string
+        recommendations:
+          type: array
+          items:
+            type: string
+        createdDate:
+          type: string
+        approvedBy:
+          type: string
+      required: [id, title, type, period, status, keyFindings, topRisks, recommendations, createdDate]
+
+    PolicyScenario:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        lever:
+          type: string
+        parameterChange:
+          type: string
+        projectedImpact:
+          type: string
+        affectedLearners:
+          type: integer
+        budgetImpact:
+          type: number
+        confidence:
+          type: string
+          enum: [high, medium, low]
+        createdDate:
+          type: string
+      required: [id, name, description, lever, parameterChange, projectedImpact, affectedLearners, budgetImpact, confidence, createdDate]
+
+    ExecutiveDecision:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        briefId:
+          type: string
+        decisionTaken:
+          type: string
+        decidedBy:
+          type: string
+        decisionDate:
+          type: string
+        implementationStatus:
+          type: string
+          enum: [pending, in_progress, completed]
+        expectedOutcome:
+          type: string
+      required: [id, title, briefId, decisionTaken, decidedBy, decisionDate, implementationStatus, expectedOutcome]
+
+    AuditCase:
+      type: object
+      properties:
+        id:
+          type: string
+        caseNumber:
+          type: string
+        title:
+          type: string
+        sourceModule:
+          type: string
+        county:
+          type: string
+        institution:
+          type: string
+        caseType:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        status:
+          type: string
+          enum: [open, under_review, field_verification, resolved, escalated, closed]
+        financialExposure:
+          type: number
+        assignedTo:
+          type: string
+        openedDate:
+          type: string
+        lastUpdated:
+          type: string
+        findings:
+          type: string
+        recommendedAction:
+          type: string
+      required: [id, caseNumber, title, sourceModule, county, institution, caseType, severity, status, financialExposure, assignedTo, openedDate, lastUpdated]
+
+    AuditStats:
+      type: object
+      properties:
+        totalCases:
+          type: integer
+        openCases:
+          type: integer
+        resolvedCases:
+          type: integer
+        escalatedCases:
+          type: integer
+        overdueCases:
+          type: integer
+        avgTimeToClose:
+          type: number
+        totalFinancialExposure:
+          type: number
+        recoveredAmount:
+          type: number
+      required: [totalCases, openCases, resolvedCases, escalatedCases, overdueCases, avgTimeToClose, totalFinancialExposure, recoveredAmount]
+
+    ComplianceScorecardEntry:
+      type: object
+      properties:
+        county:
+          type: string
+        complianceScore:
+          type: number
+        openCases:
+          type: integer
+        resolvedCases:
+          type: integer
+        financialExposure:
+          type: number
+        trend:
+          type: string
+          enum: [improving, worsening, stable]
+      required: [county, complianceScore, openCases, resolvedCases, financialExposure, trend]
