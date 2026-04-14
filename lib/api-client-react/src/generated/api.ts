@@ -5,10 +5,13 @@
  * Education Integrity & Capacity Intelligence Layer API
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
@@ -24,9 +27,11 @@ import type {
   CohortProgressionSummary,
   ComplianceScorecardEntry,
   CountyRiskEntry,
+  CreateValidationRuleRequest,
   CrossSystemValidation,
   DashboardSummary,
   DataConfidenceEntry,
+  DeleteEnrollmentValidationRule200,
   DuplicateLearner,
   EarlyWarning,
   EnrollmentAnomaly,
@@ -34,6 +39,8 @@ import type {
   EnrollmentTrend,
   EquityRegion,
   EquityStats,
+  EscalateAnomalyRequest,
+  EscalationResult,
   ExecutiveBrief,
   ExecutiveDecision,
   FundingRecord,
@@ -42,6 +49,7 @@ import type {
   GetAuditCasesParams,
   GetEnrollmentAnomaliesParams,
   GetEnrollmentCrossSystemParams,
+  GetEnrollmentIntegrityScoresParams,
   GetEnrollmentTrendsParams,
   GetGhostSchoolsParams,
   GhostLearner,
@@ -56,15 +64,18 @@ import type {
   PolicyScenario,
   ReconciliationDiscrepancy,
   ReconciliationStats,
+  ResolveDuplicateRequest,
   SkillsAlignmentEntry,
   SkillsGapEntry,
   SkillsStats,
   TransitionRate,
+  UpdateAnomalyStatusRequest,
+  UpdateValidationRuleRequest,
   ValidationRule,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -551,6 +562,185 @@ export function useGetEnrollmentAnomalies<
 }
 
 /**
+ * @summary Update the status of an enrollment anomaly
+ */
+export const getUpdateEnrollmentAnomalyStatusUrl = (id: string) => {
+  return `/api/enrollment/anomalies/${id}/status`;
+};
+
+export const updateEnrollmentAnomalyStatus = async (
+  id: string,
+  updateAnomalyStatusRequest: UpdateAnomalyStatusRequest,
+  options?: RequestInit,
+): Promise<EnrollmentAnomaly> => {
+  return customFetch<EnrollmentAnomaly>(
+    getUpdateEnrollmentAnomalyStatusUrl(id),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateAnomalyStatusRequest),
+    },
+  );
+};
+
+export const getUpdateEnrollmentAnomalyStatusMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEnrollmentAnomalyStatus>>,
+    TError,
+    { id: string; data: BodyType<UpdateAnomalyStatusRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEnrollmentAnomalyStatus>>,
+  TError,
+  { id: string; data: BodyType<UpdateAnomalyStatusRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateEnrollmentAnomalyStatus"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEnrollmentAnomalyStatus>>,
+    { id: string; data: BodyType<UpdateAnomalyStatusRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateEnrollmentAnomalyStatus(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEnrollmentAnomalyStatusMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEnrollmentAnomalyStatus>>
+>;
+export type UpdateEnrollmentAnomalyStatusMutationBody =
+  BodyType<UpdateAnomalyStatusRequest>;
+export type UpdateEnrollmentAnomalyStatusMutationError = ErrorType<void>;
+
+/**
+ * @summary Update the status of an enrollment anomaly
+ */
+export const useUpdateEnrollmentAnomalyStatus = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEnrollmentAnomalyStatus>>,
+    TError,
+    { id: string; data: BodyType<UpdateAnomalyStatusRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEnrollmentAnomalyStatus>>,
+  TError,
+  { id: string; data: BodyType<UpdateAnomalyStatusRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateEnrollmentAnomalyStatusMutationOptions(options));
+};
+
+/**
+ * @summary Escalate anomaly to audit module
+ */
+export const getEscalateEnrollmentAnomalyUrl = (id: string) => {
+  return `/api/enrollment/anomalies/${id}/escalate`;
+};
+
+export const escalateEnrollmentAnomaly = async (
+  id: string,
+  escalateAnomalyRequest: EscalateAnomalyRequest,
+  options?: RequestInit,
+): Promise<EscalationResult> => {
+  return customFetch<EscalationResult>(getEscalateEnrollmentAnomalyUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(escalateAnomalyRequest),
+  });
+};
+
+export const getEscalateEnrollmentAnomalyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof escalateEnrollmentAnomaly>>,
+    TError,
+    { id: string; data: BodyType<EscalateAnomalyRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof escalateEnrollmentAnomaly>>,
+  TError,
+  { id: string; data: BodyType<EscalateAnomalyRequest> },
+  TContext
+> => {
+  const mutationKey = ["escalateEnrollmentAnomaly"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof escalateEnrollmentAnomaly>>,
+    { id: string; data: BodyType<EscalateAnomalyRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return escalateEnrollmentAnomaly(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EscalateEnrollmentAnomalyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof escalateEnrollmentAnomaly>>
+>;
+export type EscalateEnrollmentAnomalyMutationBody =
+  BodyType<EscalateAnomalyRequest>;
+export type EscalateEnrollmentAnomalyMutationError = ErrorType<void>;
+
+/**
+ * @summary Escalate anomaly to audit module
+ */
+export const useEscalateEnrollmentAnomaly = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof escalateEnrollmentAnomaly>>,
+    TError,
+    { id: string; data: BodyType<EscalateAnomalyRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof escalateEnrollmentAnomaly>>,
+  TError,
+  { id: string; data: BodyType<EscalateAnomalyRequest> },
+  TContext
+> => {
+  return useMutation(getEscalateEnrollmentAnomalyMutationOptions(options));
+};
+
+/**
  * @summary Get duplicate learner records
  */
 export const getGetEnrollmentDuplicatesUrl = () => {
@@ -627,45 +817,159 @@ export function useGetEnrollmentDuplicates<
 }
 
 /**
- * @summary Get integrity scores by school or county
+ * @summary Resolve or dismiss a duplicate learner record
  */
-export const getGetEnrollmentIntegrityScoresUrl = () => {
-  return `/api/enrollment/integrity-scores`;
+export const getResolveEnrollmentDuplicateUrl = (id: string) => {
+  return `/api/enrollment/duplicates/${id}`;
 };
 
-export const getEnrollmentIntegrityScores = async (
+export const resolveEnrollmentDuplicate = async (
+  id: string,
+  resolveDuplicateRequest: ResolveDuplicateRequest,
   options?: RequestInit,
-): Promise<IntegrityScore[]> => {
-  return customFetch<IntegrityScore[]>(getGetEnrollmentIntegrityScoresUrl(), {
+): Promise<DuplicateLearner> => {
+  return customFetch<DuplicateLearner>(getResolveEnrollmentDuplicateUrl(id), {
     ...options,
-    method: "GET",
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resolveDuplicateRequest),
   });
 };
 
-export const getGetEnrollmentIntegrityScoresQueryKey = () => {
-  return [`/api/enrollment/integrity-scores`] as const;
+export const getResolveEnrollmentDuplicateMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resolveEnrollmentDuplicate>>,
+    TError,
+    { id: string; data: BodyType<ResolveDuplicateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resolveEnrollmentDuplicate>>,
+  TError,
+  { id: string; data: BodyType<ResolveDuplicateRequest> },
+  TContext
+> => {
+  const mutationKey = ["resolveEnrollmentDuplicate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resolveEnrollmentDuplicate>>,
+    { id: string; data: BodyType<ResolveDuplicateRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return resolveEnrollmentDuplicate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResolveEnrollmentDuplicateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resolveEnrollmentDuplicate>>
+>;
+export type ResolveEnrollmentDuplicateMutationBody =
+  BodyType<ResolveDuplicateRequest>;
+export type ResolveEnrollmentDuplicateMutationError = ErrorType<void>;
+
+/**
+ * @summary Resolve or dismiss a duplicate learner record
+ */
+export const useResolveEnrollmentDuplicate = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resolveEnrollmentDuplicate>>,
+    TError,
+    { id: string; data: BodyType<ResolveDuplicateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resolveEnrollmentDuplicate>>,
+  TError,
+  { id: string; data: BodyType<ResolveDuplicateRequest> },
+  TContext
+> => {
+  return useMutation(getResolveEnrollmentDuplicateMutationOptions(options));
+};
+
+/**
+ * @summary Get integrity scores by school or county
+ */
+export const getGetEnrollmentIntegrityScoresUrl = (
+  params?: GetEnrollmentIntegrityScoresParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/enrollment/integrity-scores?${stringifiedParams}`
+    : `/api/enrollment/integrity-scores`;
+};
+
+export const getEnrollmentIntegrityScores = async (
+  params?: GetEnrollmentIntegrityScoresParams,
+  options?: RequestInit,
+): Promise<IntegrityScore[]> => {
+  return customFetch<IntegrityScore[]>(
+    getGetEnrollmentIntegrityScoresUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetEnrollmentIntegrityScoresQueryKey = (
+  params?: GetEnrollmentIntegrityScoresParams,
+) => {
+  return [
+    `/api/enrollment/integrity-scores`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetEnrollmentIntegrityScoresQueryOptions = <
   TData = Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetEnrollmentIntegrityScoresParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getGetEnrollmentIntegrityScoresQueryKey();
+    queryOptions?.queryKey ?? getGetEnrollmentIntegrityScoresQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>
   > = ({ signal }) =>
-    getEnrollmentIntegrityScores({ signal, ...requestOptions });
+    getEnrollmentIntegrityScores(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
@@ -686,15 +990,21 @@ export type GetEnrollmentIntegrityScoresQueryError = ErrorType<unknown>;
 export function useGetEnrollmentIntegrityScores<
   TData = Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetEnrollmentIntegrityScoresQueryOptions(options);
+>(
+  params?: GetEnrollmentIntegrityScoresParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEnrollmentIntegrityScores>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEnrollmentIntegrityScoresQueryOptions(
+    params,
+    options,
+  );
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -957,6 +1267,268 @@ export function useGetEnrollmentValidationRules<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Create a new validation rule
+ */
+export const getCreateEnrollmentValidationRuleUrl = () => {
+  return `/api/enrollment/validation-rules`;
+};
+
+export const createEnrollmentValidationRule = async (
+  createValidationRuleRequest: CreateValidationRuleRequest,
+  options?: RequestInit,
+): Promise<ValidationRule> => {
+  return customFetch<ValidationRule>(getCreateEnrollmentValidationRuleUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createValidationRuleRequest),
+  });
+};
+
+export const getCreateEnrollmentValidationRuleMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEnrollmentValidationRule>>,
+    TError,
+    { data: BodyType<CreateValidationRuleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createEnrollmentValidationRule>>,
+  TError,
+  { data: BodyType<CreateValidationRuleRequest> },
+  TContext
+> => {
+  const mutationKey = ["createEnrollmentValidationRule"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createEnrollmentValidationRule>>,
+    { data: BodyType<CreateValidationRuleRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createEnrollmentValidationRule(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateEnrollmentValidationRuleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createEnrollmentValidationRule>>
+>;
+export type CreateEnrollmentValidationRuleMutationBody =
+  BodyType<CreateValidationRuleRequest>;
+export type CreateEnrollmentValidationRuleMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new validation rule
+ */
+export const useCreateEnrollmentValidationRule = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEnrollmentValidationRule>>,
+    TError,
+    { data: BodyType<CreateValidationRuleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createEnrollmentValidationRule>>,
+  TError,
+  { data: BodyType<CreateValidationRuleRequest> },
+  TContext
+> => {
+  return useMutation(getCreateEnrollmentValidationRuleMutationOptions(options));
+};
+
+/**
+ * @summary Update a validation rule (toggle status, update threshold)
+ */
+export const getUpdateEnrollmentValidationRuleUrl = (id: string) => {
+  return `/api/enrollment/validation-rules/${id}`;
+};
+
+export const updateEnrollmentValidationRule = async (
+  id: string,
+  updateValidationRuleRequest: UpdateValidationRuleRequest,
+  options?: RequestInit,
+): Promise<ValidationRule> => {
+  return customFetch<ValidationRule>(getUpdateEnrollmentValidationRuleUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateValidationRuleRequest),
+  });
+};
+
+export const getUpdateEnrollmentValidationRuleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEnrollmentValidationRule>>,
+    TError,
+    { id: string; data: BodyType<UpdateValidationRuleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEnrollmentValidationRule>>,
+  TError,
+  { id: string; data: BodyType<UpdateValidationRuleRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateEnrollmentValidationRule"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEnrollmentValidationRule>>,
+    { id: string; data: BodyType<UpdateValidationRuleRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateEnrollmentValidationRule(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEnrollmentValidationRuleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEnrollmentValidationRule>>
+>;
+export type UpdateEnrollmentValidationRuleMutationBody =
+  BodyType<UpdateValidationRuleRequest>;
+export type UpdateEnrollmentValidationRuleMutationError = ErrorType<void>;
+
+/**
+ * @summary Update a validation rule (toggle status, update threshold)
+ */
+export const useUpdateEnrollmentValidationRule = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEnrollmentValidationRule>>,
+    TError,
+    { id: string; data: BodyType<UpdateValidationRuleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEnrollmentValidationRule>>,
+  TError,
+  { id: string; data: BodyType<UpdateValidationRuleRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateEnrollmentValidationRuleMutationOptions(options));
+};
+
+/**
+ * @summary Delete (archive) a validation rule
+ */
+export const getDeleteEnrollmentValidationRuleUrl = (id: string) => {
+  return `/api/enrollment/validation-rules/${id}`;
+};
+
+export const deleteEnrollmentValidationRule = async (
+  id: string,
+  options?: RequestInit,
+): Promise<DeleteEnrollmentValidationRule200> => {
+  return customFetch<DeleteEnrollmentValidationRule200>(
+    getDeleteEnrollmentValidationRuleUrl(id),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getDeleteEnrollmentValidationRuleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEnrollmentValidationRule>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteEnrollmentValidationRule>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteEnrollmentValidationRule"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteEnrollmentValidationRule>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteEnrollmentValidationRule(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteEnrollmentValidationRuleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteEnrollmentValidationRule>>
+>;
+
+export type DeleteEnrollmentValidationRuleMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete (archive) a validation rule
+ */
+export const useDeleteEnrollmentValidationRule = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEnrollmentValidationRule>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteEnrollmentValidationRule>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteEnrollmentValidationRuleMutationOptions(options));
+};
 
 /**
  * @summary Get enrollment trend data over time

@@ -11,4 +11,6 @@ import type { GetEnrollmentAnomaliesRiskLevel } from "./getEnrollmentAnomaliesRi
 export type GetEnrollmentAnomaliesParams = {
   level?: GetEnrollmentAnomaliesLevel;
   riskLevel?: GetEnrollmentAnomaliesRiskLevel;
+  status?: string;
+  detectionMethod?: string;
 };

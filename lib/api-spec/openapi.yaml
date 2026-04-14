@@ -124,6 +124,14 @@ paths:
           schema:
             type: string
             enum: [high, medium, low]
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: detectionMethod
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: Anomaly list
@@ -133,6 +141,60 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/EnrollmentAnomaly"
+
+  /enrollment/anomalies/{id}/status:
+    patch:
+      operationId: updateEnrollmentAnomalyStatus
+      tags: [enrollment]
+      summary: Update the status of an enrollment anomaly
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAnomalyStatusRequest"
+      responses:
+        "200":
+          description: Updated anomaly
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentAnomaly"
+        "404":
+          description: Anomaly not found
+
+  /enrollment/anomalies/{id}/escalate:
+    post:
+      operationId: escalateEnrollmentAnomaly
+      tags: [enrollment]
+      summary: Escalate anomaly to audit module
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EscalateAnomalyRequest"
+      responses:
+        "200":
+          description: Escalation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EscalationResult"
+        "404":
+          description: Anomaly not found
 
   /enrollment/duplicates:
     get:
@@ -149,11 +211,44 @@ paths:
                 items:
                   $ref: "#/components/schemas/DuplicateLearner"
 
+  /enrollment/duplicates/{id}:
+    patch:
+      operationId: resolveEnrollmentDuplicate
+      tags: [enrollment]
+      summary: Resolve or dismiss a duplicate learner record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveDuplicateRequest"
+      responses:
+        "200":
+          description: Updated duplicate record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DuplicateLearner"
+        "404":
+          description: Duplicate record not found
+
   /enrollment/integrity-scores:
     get:
       operationId: getEnrollmentIntegrityScores
       tags: [enrollment]
       summary: Get integrity scores by school or county
+      parameters:
+        - name: entityType
+          in: query
+          schema:
+            type: string
+            enum: [school, subcounty, county]
       responses:
         "200":
           description: Integrity scores
@@ -212,6 +307,75 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ValidationRule"
+    post:
+      operationId: createEnrollmentValidationRule
+      tags: [enrollment]
+      summary: Create a new validation rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateValidationRuleRequest"
+      responses:
+        "201":
+          description: Created rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationRule"
+
+  /enrollment/validation-rules/{id}:
+    patch:
+      operationId: updateEnrollmentValidationRule
+      tags: [enrollment]
+      summary: Update a validation rule (toggle status, update threshold)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateValidationRuleRequest"
+      responses:
+        "200":
+          description: Updated rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationRule"
+        "404":
+          description: Rule not found
+    delete:
+      operationId: deleteEnrollmentValidationRule
+      tags: [enrollment]
+      summary: Delete (archive) a validation rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted confirmation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                required: [success, message]
+        "404":
+          description: Rule not found
 
   /enrollment/trends:
     get:
@@ -1095,6 +1259,94 @@ components:
         lastRunTimestamp:
           type: string
       required: [totalAnomalies, highRisk, mediumRisk, duplicateRecords, avgIntegrityScore, schoolsValidated, crossSystemFlags, cohortIssues, rulesActive]
+
+    UpdateAnomalyStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [flagged, under-investigation, under-review, resolved, escalated]
+        assignee:
+          type: string
+        notes:
+          type: string
+        updatedBy:
+          type: string
+      required: [status]
+
+    EscalateAnomalyRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        priority:
+          type: string
+          enum: [low, medium, high, critical]
+        assignedTo:
+          type: string
+        notes:
+          type: string
+      required: [reason, priority]
+
+    EscalationResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        caseId:
+          type: string
+        message:
+          type: string
+        escalatedAt:
+          type: string
+        anomalyId:
+          type: string
+      required: [success, caseId, message, escalatedAt, anomalyId]
+
+    ResolveDuplicateRequest:
+      type: object
+      properties:
+        resolution:
+          type: string
+          enum: [confirmed, false-positive, merged, needs-review]
+        notes:
+          type: string
+        resolvedBy:
+          type: string
+        masterRecordId:
+          type: string
+      required: [resolution]
+
+    CreateValidationRuleRequest:
+      type: object
+      properties:
+        ruleName:
+          type: string
+        ruleCategory:
+          type: string
+          enum: [growth, capacity, teacher, registry, duplication]
+        description:
+          type: string
+        threshold:
+          type: string
+        detectionMethod:
+          type: string
+          enum: [z-score, iqr, rule-based, cross-system]
+      required: [ruleName, ruleCategory, description, threshold, detectionMethod]
+
+    UpdateValidationRuleRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, paused, draft]
+        threshold:
+          type: string
+        ruleName:
+          type: string
+        description:
+          type: string
+      minProperties: 1
 
     CohortProgression:
       type: object

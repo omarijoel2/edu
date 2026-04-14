@@ -84,6 +84,8 @@ export const GetDashboardRiskMapResponse = zod.array(
 export const GetEnrollmentAnomaliesQueryParams = zod.object({
   level: zod.enum(["school", "subcounty", "county"]).optional(),
   riskLevel: zod.enum(["high", "medium", "low"]).optional(),
+  status: zod.coerce.string().optional(),
+  detectionMethod: zod.coerce.string().optional(),
 });
 
 export const GetEnrollmentAnomaliesResponseItem = zod.object({
@@ -114,6 +116,72 @@ export const GetEnrollmentAnomaliesResponse = zod.array(
 );
 
 /**
+ * @summary Update the status of an enrollment anomaly
+ */
+export const UpdateEnrollmentAnomalyStatusParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateEnrollmentAnomalyStatusBody = zod.object({
+  status: zod.enum([
+    "flagged",
+    "under-investigation",
+    "under-review",
+    "resolved",
+    "escalated",
+  ]),
+  assignee: zod.string().optional(),
+  notes: zod.string().optional(),
+  updatedBy: zod.string().optional(),
+});
+
+export const UpdateEnrollmentAnomalyStatusResponse = zod.object({
+  id: zod.string(),
+  schoolName: zod.string(),
+  nemisCode: zod.string().optional(),
+  county: zod.string(),
+  subcounty: zod.string(),
+  anomalyType: zod.string(),
+  detectionMethod: zod.enum(["z-score", "iqr", "rule-based", "cross-system"]),
+  currentEnrollment: zod.number(),
+  previousEnrollment: zod.number(),
+  changePercent: zod.number(),
+  zScore: zod.number().optional(),
+  riskLevel: zod.enum(["high", "medium", "low"]),
+  flaggedDate: zod.string(),
+  status: zod.enum([
+    "flagged",
+    "under-investigation",
+    "under-review",
+    "resolved",
+    "escalated",
+  ]),
+  ruleTriggered: zod.string().optional(),
+});
+
+/**
+ * @summary Escalate anomaly to audit module
+ */
+export const EscalateEnrollmentAnomalyParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const EscalateEnrollmentAnomalyBody = zod.object({
+  reason: zod.string(),
+  priority: zod.enum(["low", "medium", "high", "critical"]),
+  assignedTo: zod.string().optional(),
+  notes: zod.string().optional(),
+});
+
+export const EscalateEnrollmentAnomalyResponse = zod.object({
+  success: zod.boolean(),
+  caseId: zod.string(),
+  message: zod.string(),
+  escalatedAt: zod.string(),
+  anomalyId: zod.string(),
+});
+
+/**
  * @summary Get duplicate learner records
  */
 export const GetEnrollmentDuplicatesResponseItem = zod.object({
@@ -131,8 +199,42 @@ export const GetEnrollmentDuplicatesResponse = zod.array(
 );
 
 /**
+ * @summary Resolve or dismiss a duplicate learner record
+ */
+export const ResolveEnrollmentDuplicateParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ResolveEnrollmentDuplicateBody = zod.object({
+  resolution: zod.enum([
+    "confirmed",
+    "false-positive",
+    "merged",
+    "needs-review",
+  ]),
+  notes: zod.string().optional(),
+  resolvedBy: zod.string().optional(),
+  masterRecordId: zod.string().optional(),
+});
+
+export const ResolveEnrollmentDuplicateResponse = zod.object({
+  id: zod.string(),
+  learnerName: zod.string(),
+  schoolA: zod.string(),
+  schoolB: zod.string(),
+  county: zod.string(),
+  confidenceScore: zod.number(),
+  matchBasis: zod.string(),
+  status: zod.string(),
+});
+
+/**
  * @summary Get integrity scores by school or county
  */
+export const GetEnrollmentIntegrityScoresQueryParams = zod.object({
+  entityType: zod.enum(["school", "subcounty", "county"]).optional(),
+});
+
 export const GetEnrollmentIntegrityScoresResponseItem = zod.object({
   entityId: zod.string(),
   entityName: zod.string(),
@@ -211,6 +313,67 @@ export const GetEnrollmentValidationRulesResponseItem = zod.object({
 export const GetEnrollmentValidationRulesResponse = zod.array(
   GetEnrollmentValidationRulesResponseItem,
 );
+
+/**
+ * @summary Create a new validation rule
+ */
+export const CreateEnrollmentValidationRuleBody = zod.object({
+  ruleName: zod.string(),
+  ruleCategory: zod.enum([
+    "growth",
+    "capacity",
+    "teacher",
+    "registry",
+    "duplication",
+  ]),
+  description: zod.string(),
+  threshold: zod.string(),
+  detectionMethod: zod.enum(["z-score", "iqr", "rule-based", "cross-system"]),
+});
+
+/**
+ * @summary Update a validation rule (toggle status, update threshold)
+ */
+export const UpdateEnrollmentValidationRuleParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateEnrollmentValidationRuleBody = zod.object({
+  status: zod.enum(["active", "paused", "draft"]).optional(),
+  threshold: zod.string().optional(),
+  ruleName: zod.string().optional(),
+  description: zod.string().optional(),
+});
+
+export const UpdateEnrollmentValidationRuleResponse = zod.object({
+  ruleId: zod.string(),
+  ruleName: zod.string(),
+  ruleCategory: zod.enum([
+    "growth",
+    "capacity",
+    "teacher",
+    "registry",
+    "duplication",
+  ]),
+  description: zod.string(),
+  threshold: zod.string(),
+  detectionMethod: zod.enum(["z-score", "iqr", "rule-based", "cross-system"]),
+  triggerCount: zod.number(),
+  status: zod.enum(["active", "paused", "draft"]),
+  lastTriggered: zod.string().optional(),
+});
+
+/**
+ * @summary Delete (archive) a validation rule
+ */
+export const DeleteEnrollmentValidationRuleParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteEnrollmentValidationRuleResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+});
 
 /**
  * @summary Get enrollment trend data over time

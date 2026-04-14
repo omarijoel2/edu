@@ -322,6 +322,111 @@ export interface EnrollmentStats {
   lastRunTimestamp?: string;
 }
 
+export type UpdateAnomalyStatusRequestStatus =
+  (typeof UpdateAnomalyStatusRequestStatus)[keyof typeof UpdateAnomalyStatusRequestStatus];
+
+export const UpdateAnomalyStatusRequestStatus = {
+  flagged: "flagged",
+  "under-investigation": "under-investigation",
+  "under-review": "under-review",
+  resolved: "resolved",
+  escalated: "escalated",
+} as const;
+
+export interface UpdateAnomalyStatusRequest {
+  status: UpdateAnomalyStatusRequestStatus;
+  assignee?: string;
+  notes?: string;
+  updatedBy?: string;
+}
+
+export type EscalateAnomalyRequestPriority =
+  (typeof EscalateAnomalyRequestPriority)[keyof typeof EscalateAnomalyRequestPriority];
+
+export const EscalateAnomalyRequestPriority = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  critical: "critical",
+} as const;
+
+export interface EscalateAnomalyRequest {
+  reason: string;
+  priority: EscalateAnomalyRequestPriority;
+  assignedTo?: string;
+  notes?: string;
+}
+
+export interface EscalationResult {
+  success: boolean;
+  caseId: string;
+  message: string;
+  escalatedAt: string;
+  anomalyId: string;
+}
+
+export type ResolveDuplicateRequestResolution =
+  (typeof ResolveDuplicateRequestResolution)[keyof typeof ResolveDuplicateRequestResolution];
+
+export const ResolveDuplicateRequestResolution = {
+  confirmed: "confirmed",
+  "false-positive": "false-positive",
+  merged: "merged",
+  "needs-review": "needs-review",
+} as const;
+
+export interface ResolveDuplicateRequest {
+  resolution: ResolveDuplicateRequestResolution;
+  notes?: string;
+  resolvedBy?: string;
+  masterRecordId?: string;
+}
+
+export type CreateValidationRuleRequestRuleCategory =
+  (typeof CreateValidationRuleRequestRuleCategory)[keyof typeof CreateValidationRuleRequestRuleCategory];
+
+export const CreateValidationRuleRequestRuleCategory = {
+  growth: "growth",
+  capacity: "capacity",
+  teacher: "teacher",
+  registry: "registry",
+  duplication: "duplication",
+} as const;
+
+export type CreateValidationRuleRequestDetectionMethod =
+  (typeof CreateValidationRuleRequestDetectionMethod)[keyof typeof CreateValidationRuleRequestDetectionMethod];
+
+export const CreateValidationRuleRequestDetectionMethod = {
+  "z-score": "z-score",
+  iqr: "iqr",
+  "rule-based": "rule-based",
+  "cross-system": "cross-system",
+} as const;
+
+export interface CreateValidationRuleRequest {
+  ruleName: string;
+  ruleCategory: CreateValidationRuleRequestRuleCategory;
+  description: string;
+  threshold: string;
+  detectionMethod: CreateValidationRuleRequestDetectionMethod;
+}
+
+export type UpdateValidationRuleRequestStatus =
+  (typeof UpdateValidationRuleRequestStatus)[keyof typeof UpdateValidationRuleRequestStatus];
+
+export const UpdateValidationRuleRequestStatus = {
+  active: "active",
+  paused: "paused",
+  draft: "draft",
+} as const;
+
+export interface UpdateValidationRuleRequest {
+  status?: UpdateValidationRuleRequestStatus;
+  threshold?: string;
+  ruleName?: string;
+  description?: string;
+}
+
 export interface CohortProgression {
   id: string;
   cohortYear: number;
@@ -839,6 +944,8 @@ export interface ComplianceScorecardEntry {
 export type GetEnrollmentAnomaliesParams = {
   level?: GetEnrollmentAnomaliesLevel;
   riskLevel?: GetEnrollmentAnomaliesRiskLevel;
+  status?: string;
+  detectionMethod?: string;
 };
 
 export type GetEnrollmentAnomaliesLevel =
@@ -859,6 +966,19 @@ export const GetEnrollmentAnomaliesRiskLevel = {
   low: "low",
 } as const;
 
+export type GetEnrollmentIntegrityScoresParams = {
+  entityType?: GetEnrollmentIntegrityScoresEntityType;
+};
+
+export type GetEnrollmentIntegrityScoresEntityType =
+  (typeof GetEnrollmentIntegrityScoresEntityType)[keyof typeof GetEnrollmentIntegrityScoresEntityType];
+
+export const GetEnrollmentIntegrityScoresEntityType = {
+  school: "school",
+  subcounty: "subcounty",
+  county: "county",
+} as const;
+
 export type GetEnrollmentCrossSystemParams = {
   status?: GetEnrollmentCrossSystemStatus;
 };
@@ -871,6 +991,11 @@ export const GetEnrollmentCrossSystemStatus = {
   warning: "warning",
   fail: "fail",
 } as const;
+
+export type DeleteEnrollmentValidationRule200 = {
+  success: boolean;
+  message: string;
+};
 
 export type GetEnrollmentTrendsParams = {
   county?: string;
