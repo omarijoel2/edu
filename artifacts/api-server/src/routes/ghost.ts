@@ -35,6 +35,24 @@ router.get("/learners", (_req, res) => {
   res.json(ghostLearners);
 });
 
+router.patch("/schools/:id/status", (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body as { status: string };
+  const record = ghostSchools.find(s => s.id === id);
+  if (!record) return res.status(404).json({ error: "Not found" });
+  record.status = status;
+  res.json(record);
+});
+
+router.patch("/learners/:id/status", (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body as { status: string };
+  const record = ghostLearners.find(l => l.id === id);
+  if (!record) return res.status(404).json({ error: "Not found" });
+  record.status = status;
+  res.json(record);
+});
+
 router.get("/stats", (_req, res) => {
   res.json({
     flaggedSchools: 247,

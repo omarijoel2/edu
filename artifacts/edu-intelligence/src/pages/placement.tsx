@@ -1,23 +1,27 @@
-import React from "react";
-import { 
+import React, { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
   useGetPlacementDemandCapacity,
   useGetPlacementOutcomes,
-  useGetPlacementStats
-} from "@workspace/api-client-react";
-import { 
+  useGetPlacementStats,
   getGetPlacementDemandCapacityQueryKey,
   getGetPlacementOutcomesQueryKey,
-  getGetPlacementStatsQueryKey
+  getGetPlacementStatsQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import { GraduationCap, ArrowRight, TrendingDown, Percent } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
+import { useSection } from "@/hooks/use-section";
 
 export default function Placement() {
+  const [section, setSection] = useSection("overview");
+  const queryClient = useQueryClient();
+
   const { data: stats, isLoading: loadingStats } = useGetPlacementStats({ query: { queryKey: getGetPlacementStatsQueryKey() } });
   const { data: demand, isLoading: loadingDemand } = useGetPlacementDemandCapacity({ query: { queryKey: getGetPlacementDemandCapacityQueryKey() } });
   const { data: outcomes, isLoading: loadingOutcomes } = useGetPlacementOutcomes({ query: { queryKey: getGetPlacementOutcomesQueryKey() } });
@@ -26,123 +30,94 @@ export default function Placement() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 07</p>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">University Placement</h1>
-          <p className="text-muted-foreground mt-1">Module 07: Higher education access and program demand alignment.</p>
+          <p className="text-muted-foreground mt-1">Higher education access, program demand alignment, and placement outcome tracking.</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {loadingStats ? (
-          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-28 w-full" />)
+          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
         ) : stats && (
           <>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <GraduationCap className="h-4 w-4" /> Total Placements
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">{formatNumber(stats.totalPlacements)}</div>
-                <p className="text-sm text-muted-foreground mt-1 font-mono">Current Cycle</p>
+            <Card className="border-l-4 border-l-primary/50">
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><GraduationCap className="h-3 w-3" />Total Placements</div>
+                <div className="text-2xl font-bold">{formatNumber(stats.totalPlacements)}</div>
+                <div className="text-xs text-muted-foreground mt-1">Current cycle</div>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <ArrowRight className="h-4 w-4 text-primary" /> Conversion Rate
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-primary">{stats.conversionRate}%</div>
-                <p className="text-sm text-muted-foreground mt-1">Offered to Enrolled</p>
+            <Card className="border-l-4 border-l-emerald-500">
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><ArrowRight className="h-3 w-3 text-emerald-500" />Conversion Rate</div>
+                <div className="text-2xl font-bold text-primary">{stats.conversionRate}%</div>
+                <div className="text-xs text-muted-foreground mt-1">Offered → Enrolled</div>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <Percent className="h-4 w-4 text-emerald-500" /> Avg Fill Rate
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">{stats.avgFillRate}%</div>
-                <p className="text-sm text-muted-foreground mt-1 font-mono">{stats.overSubscribedPrograms} over, {stats.underSubscribedPrograms} under</p>
+            <Card className="border-l-4 border-l-primary/50">
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Percent className="h-3 w-3 text-primary" />Avg Fill Rate</div>
+                <div className="text-2xl font-bold">{stats.avgFillRate}%</div>
+                <div className="text-xs text-muted-foreground mt-1">{stats.overSubscribedPrograms} over, {stats.underSubscribedPrograms} under</div>
               </CardContent>
             </Card>
             <Card className="border-l-4 border-l-amber-500">
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <TrendingDown className="h-4 w-4 text-amber-500" /> Placement Leakage
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-amber-500">{formatNumber(stats.placementLeakage)}</div>
-                <p className="text-sm text-muted-foreground mt-1">Students not reporting</p>
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><TrendingDown className="h-3 w-3 text-amber-500" />Placement Leakage</div>
+                <div className="text-2xl font-bold text-amber-500">{formatNumber(stats.placementLeakage)}</div>
+                <div className="text-xs text-muted-foreground mt-1">Not reporting to campus</div>
               </CardContent>
             </Card>
           </>
         )}
       </div>
 
-      <Tabs defaultValue="demand" className="space-y-4">
-        <TabsList className="bg-muted">
-          <TabsTrigger value="demand">Demand & Capacity ({demand?.length || 0})</TabsTrigger>
-          <TabsTrigger value="outcomes">Placement Outcomes ({outcomes?.length || 0})</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="demand" className="space-y-4">
-          <Card>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Program</TableHead>
-                    <TableHead>Institution</TableHead>
-                    <TableHead className="text-right">Capacity</TableHead>
-                    <TableHead className="text-right">Applications</TableHead>
-                    <TableHead className="text-right">Demand Ratio</TableHead>
-                    <TableHead className="text-right">Fill Rate</TableHead>
-                    <TableHead>Risk</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingDemand ? (
-                    Array(5).fill(0).map((_, i) => (
-                      <TableRow key={i}>
-                        <TableCell colSpan={7}><Skeleton className="h-6 w-full" /></TableCell>
+      <Tabs value={section} onValueChange={setSection} className="space-y-4">
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-sm">Most Over-Subscribed Programs</CardTitle><CardDescription className="text-xs">Programs with demand ratio {">"} 10x capacity.</CardDescription></CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow><TableHead className="pl-6">Program</TableHead><TableHead>Institution</TableHead><TableHead className="pr-6 text-right">Demand</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(demand || []).filter(d => d.demandRatio > 10).slice(0, 5).map(d => (
+                      <TableRow key={d.id}>
+                        <TableCell className="pl-6 font-medium text-xs">{d.programName}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{d.institution}</TableCell>
+                        <TableCell className="pr-6 text-right font-mono text-xs text-destructive">{d.demandRatio}x</TableCell>
                       </TableRow>
-                    ))
-                  ) : demand?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">No program data found.</TableCell>
-                    </TableRow>
-                  ) : demand?.map((program) => (
-                    <TableRow key={program.id}>
-                      <TableCell className="font-medium">{program.programName}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="text-sm text-primary hover:underline cursor-pointer">{program.institution}</span>
-                          <span className="text-xs text-muted-foreground">{program.county}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">{formatNumber(program.approvedCapacity)}</TableCell>
-                      <TableCell className="text-right font-mono">{formatNumber(program.applications)}</TableCell>
-                      <TableCell className="text-right">
-                        <span className={`font-mono text-xs px-2 py-1 rounded-sm ${program.demandRatio > 2 ? 'bg-destructive/10 text-destructive' : program.demandRatio < 0.5 ? 'bg-amber-500/10 text-amber-500' : 'bg-muted'}`}>
-                          {program.demandRatio}x
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">{program.fillRate}%</TableCell>
-                      <TableCell><StatusBadge status={program.riskLevel} /></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-sm">Under-Subscribed Programs</CardTitle><CardDescription className="text-xs">Programs at risk of closure due to low demand.</CardDescription></CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow><TableHead className="pl-6">Program</TableHead><TableHead>Fill Rate</TableHead><TableHead className="pr-6 text-right">Risk</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(demand || []).filter(d => d.fillRate < 65).map(d => (
+                      <TableRow key={d.id}>
+                        <TableCell className="pl-6 font-medium text-xs">{d.programName}</TableCell>
+                        <TableCell className="font-mono text-xs text-amber-500">{d.fillRate}%</TableCell>
+                        <TableCell className="pr-6 text-right"><StatusBadge status={d.riskLevel} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="outcomes" className="space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{outcomes?.length || 0} Institutions</Badge>
+            <span className="text-xs text-muted-foreground">Placement outcome tracking by institution and cycle</span>
+          </div>
           <Card>
             <div className="overflow-x-auto">
               <Table>
@@ -159,29 +134,69 @@ export default function Placement() {
                 </TableHeader>
                 <TableBody>
                   {loadingOutcomes ? (
-                    Array(5).fill(0).map((_, i) => (
-                      <TableRow key={i}>
-                        <TableCell colSpan={7}><Skeleton className="h-6 w-full" /></TableCell>
-                      </TableRow>
-                    ))
-                  ) : outcomes?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">No outcome data found.</TableCell>
-                    </TableRow>
+                    Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={7}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
                   ) : outcomes?.map((outcome) => (
                     <TableRow key={outcome.id}>
                       <TableCell className="font-medium">
                         <div className="flex flex-col">
-                          <span className="text-primary hover:underline cursor-pointer">{outcome.institution}</span>
+                          <span className="text-primary text-sm">{outcome.institution}</span>
                           <span className="text-xs text-muted-foreground">{outcome.county}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-sm">{outcome.cycle}</TableCell>
+                      <TableCell className="font-mono text-xs">{outcome.cycle}</TableCell>
                       <TableCell className="text-right font-mono">{formatNumber(outcome.offeredPlacements)}</TableCell>
                       <TableCell className="text-right font-mono">{formatNumber(outcome.acceptedPlacements)}</TableCell>
                       <TableCell className="text-right font-mono text-emerald-500">{formatNumber(outcome.enrolledStudents)}</TableCell>
                       <TableCell className="text-right font-mono font-medium">{outcome.conversionRate}%</TableCell>
                       <TableCell className="text-right font-mono text-destructive">{outcome.dropoffRate}%</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="capacity" className="space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{demand?.length || 0} Programs</Badge>
+            <span className="text-xs text-muted-foreground">Program-level demand vs approved capacity analysis</span>
+          </div>
+          <Card>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Program</TableHead>
+                    <TableHead>Institution</TableHead>
+                    <TableHead className="text-right">Capacity</TableHead>
+                    <TableHead className="text-right">Applications</TableHead>
+                    <TableHead className="text-right">Demand Ratio</TableHead>
+                    <TableHead className="text-right">Fill Rate</TableHead>
+                    <TableHead>Risk</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingDemand ? (
+                    Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={7}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
+                  ) : demand?.map((program) => (
+                    <TableRow key={program.id}>
+                      <TableCell className="font-medium text-sm">{program.programName}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-sm text-primary">{program.institution}</span>
+                          <span className="text-xs text-muted-foreground">{program.county}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-mono">{formatNumber(program.approvedCapacity)}</TableCell>
+                      <TableCell className="text-right font-mono">{formatNumber(program.applications)}</TableCell>
+                      <TableCell className="text-right">
+                        <span className={`font-mono text-xs px-2 py-0.5 rounded-sm ${program.demandRatio > 2 ? "bg-destructive/10 text-destructive" : program.demandRatio < 0.5 ? "bg-amber-500/10 text-amber-500" : "bg-muted text-muted-foreground"}`}>
+                          {program.demandRatio}x
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right font-mono">{program.fillRate}%</TableCell>
+                      <TableCell><StatusBadge status={program.riskLevel} /></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

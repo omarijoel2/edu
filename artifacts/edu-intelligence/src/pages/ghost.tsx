@@ -1,97 +1,150 @@
 import React, { useState } from "react";
-import { 
+import { useQueryClient } from "@tanstack/react-query";
+import {
   useGetGhostSchools,
   useGetGhostLearners,
-  useGetGhostStats
-} from "@workspace/api-client-react";
-import { 
+  useGetGhostStats,
   getGetGhostSchoolsQueryKey,
   getGetGhostLearnersQueryKey,
-  getGetGhostStatsQueryKey
+  getGetGhostStatsQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Ghost, Search, AlertCircle, Banknote } from "lucide-react";
-import { formatNumber, formatCurrency } from "@/lib/utils";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Ghost, Search, AlertCircle, Banknote, ShieldCheck, XCircle } from "lucide-react";
+import { formatNumber, formatCurrency } from "@/lib/utils";
+import { useSection } from "@/hooks/use-section";
 
 export default function GhostDetection() {
+  const [section, setSection] = useSection("overview");
+  const queryClient = useQueryClient();
+  const [updating, setUpdating] = useState<string | null>(null);
+
   const { data: stats, isLoading: loadingStats } = useGetGhostStats({ query: { queryKey: getGetGhostStatsQueryKey() } });
   const { data: schools, isLoading: loadingSchools } = useGetGhostSchools(undefined, { query: { queryKey: getGetGhostSchoolsQueryKey() } });
   const { data: learners, isLoading: loadingLearners } = useGetGhostLearners({ query: { queryKey: getGetGhostLearnersQueryKey() } });
+
+  const updateSchoolStatus = async (id: string, status: string) => {
+    setUpdating(id);
+    try {
+      await fetch(`/api/ghost/schools/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      await queryClient.invalidateQueries({ queryKey: getGetGhostSchoolsQueryKey() });
+    } finally { setUpdating(null); }
+  };
+
+  const updateLearnerStatus = async (id: string, status: string) => {
+    setUpdating(id);
+    try {
+      await fetch(`/api/ghost/learners/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      await queryClient.invalidateQueries({ queryKey: getGetGhostLearnersQueryKey() });
+    } finally { setUpdating(null); }
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 04</p>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Ghost Detection</h1>
-          <p className="text-muted-foreground mt-1">Module 04: Identification of non-existent schools and learners.</p>
+          <p className="text-muted-foreground mt-1">Identification and investigation of non-existent schools and fabricated learner records.</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {loadingStats ? (
-          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-28 w-full" />)
+          Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
         ) : stats && (
           <>
             <Card className="border-l-4 border-l-destructive">
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <Ghost className="h-4 w-4 text-destructive" /> Flagged Schools
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">{formatNumber(stats.flaggedSchools)}</div>
-                <p className="text-sm text-destructive/80 mt-1 font-mono">{formatNumber(stats.highRiskSchools)} High Risk</p>
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Ghost className="h-3 w-3 text-destructive" />Flagged Schools</div>
+                <div className="text-2xl font-bold">{formatNumber(stats.flaggedSchools)}</div>
+                <div className="text-xs text-destructive/80 mt-1 font-mono">{formatNumber(stats.highRiskSchools)} high risk</div>
               </CardContent>
             </Card>
             <Card className="border-l-4 border-l-destructive">
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <Banknote className="h-4 w-4 text-destructive" /> Financial Exposure
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-destructive">{formatCurrency(stats.totalFinancialExposure)}</div>
-                <p className="text-sm text-muted-foreground mt-1">Estimated annual leakage</p>
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Banknote className="h-3 w-3 text-destructive" />Financial Exposure</div>
+                <div className="text-xl font-bold text-destructive">{formatCurrency(stats.totalFinancialExposure)}</div>
+                <div className="text-xs text-muted-foreground mt-1">Est. annual leakage</div>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-500" /> Suspected Learners
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">{formatNumber(stats.suspectedGhostLearners)}</div>
-                <p className="text-sm text-muted-foreground mt-1">Flagged for verification</p>
+            <Card className="border-l-4 border-l-amber-500">
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><AlertCircle className="h-3 w-3 text-amber-500" />Suspected Learners</div>
+                <div className="text-2xl font-bold">{formatNumber(stats.suspectedGhostLearners)}</div>
+                <div className="text-xs text-muted-foreground mt-1">Flagged for verification</div>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="uppercase text-xs font-semibold tracking-wider flex items-center gap-2">
-                  <Search className="h-4 w-4 text-primary" /> Active Investigations
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">{formatNumber(stats.casesUnderInvestigation)}</div>
-                <p className="text-sm text-muted-foreground mt-1 font-mono text-emerald-500">{formatNumber(stats.resolvedCases)} Resolved</p>
+            <Card className="border-l-4 border-l-primary/50">
+              <CardContent className="pt-4 pb-3">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1.5"><Search className="h-3 w-3 text-primary" />Active Investigations</div>
+                <div className="text-2xl font-bold">{formatNumber(stats.casesUnderInvestigation)}</div>
+                <div className="text-xs text-emerald-500 mt-1 font-mono">{formatNumber(stats.resolvedCases)} resolved</div>
               </CardContent>
             </Card>
           </>
         )}
       </div>
 
-      <Tabs defaultValue="schools" className="space-y-4">
-        <TabsList className="bg-muted">
-          <TabsTrigger value="schools">Flagged Schools ({schools?.length || 0})</TabsTrigger>
-          <TabsTrigger value="learners">Suspected Learners ({learners?.length || 0})</TabsTrigger>
-        </TabsList>
+      <Tabs value={section} onValueChange={setSection} className="space-y-4">
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Ghost className="h-4 w-4 text-destructive" />High-Risk Flagged Schools</CardTitle><CardDescription className="text-xs">Schools with ghost indicators requiring urgent field verification.</CardDescription></CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow><TableHead className="pl-6">School</TableHead><TableHead>County</TableHead><TableHead className="text-right">Exposure</TableHead><TableHead className="pr-6 text-right">Risk</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(schools || []).filter(s => s.riskLevel === "high").map(s => (
+                      <TableRow key={s.id}>
+                        <TableCell className="pl-6 font-medium text-sm text-primary">{s.schoolName}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{s.county}</TableCell>
+                        <TableCell className="text-right font-mono text-destructive text-xs">{formatCurrency(s.financialExposure)}</TableCell>
+                        <TableCell className="pr-6 text-right"><StatusBadge status={s.riskLevel} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><AlertCircle className="h-4 w-4 text-amber-500" />Recent Ghost Learner Flags</CardTitle><CardDescription className="text-xs">High-confidence fabricated learner records detected.</CardDescription></CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow><TableHead className="pl-6">Ref ID</TableHead><TableHead>School</TableHead><TableHead className="text-right pr-6">Confidence</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(learners || []).slice(0, 5).map(l => (
+                      <TableRow key={l.id}>
+                        <TableCell className="pl-6 font-mono text-xs">{l.referenceId}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{l.school}</TableCell>
+                        <TableCell className="pr-6 text-right font-mono text-xs text-amber-500">{l.confidenceScore}%</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
 
         <TabsContent value="schools" className="space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <Badge variant="destructive" className="text-xs">{schools?.length || 0} Flagged Schools</Badge>
+            <span className="text-xs text-muted-foreground">Update investigation status to track field verification progress</span>
+          </div>
           <Card>
             <div className="overflow-x-auto">
               <Table>
@@ -100,48 +153,39 @@ export default function GhostDetection() {
                     <TableHead>Institution</TableHead>
                     <TableHead>Location</TableHead>
                     <TableHead>Flagged Reasons</TableHead>
-                    <TableHead className="text-right">Reported Enr.</TableHead>
-                    <TableHead className="text-right">Verified Tchr.</TableHead>
+                    <TableHead className="text-right">Enr.</TableHead>
+                    <TableHead className="text-right">Tchr.</TableHead>
                     <TableHead className="text-right">Exposure</TableHead>
                     <TableHead>Risk</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loadingSchools ? (
-                    Array(5).fill(0).map((_, i) => (
-                      <TableRow key={i}>
-                        <TableCell colSpan={8}><Skeleton className="h-6 w-full" /></TableCell>
-                      </TableRow>
-                    ))
-                  ) : schools?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-6 text-muted-foreground">No flagged schools found.</TableCell>
-                    </TableRow>
+                    Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={9}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
                   ) : schools?.map((school) => (
                     <TableRow key={school.id}>
-                      <TableCell className="font-medium text-primary hover:underline cursor-pointer">{school.schoolName}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="text-sm">{school.county}</span>
-                          <span className="text-xs text-muted-foreground">{school.subcounty}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {school.flaggedReasons.map((r, i) => <Badge key={i} variant="secondary" className="text-[10px]">{r}</Badge>)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">{formatNumber(school.reportedEnrollment)}</TableCell>
+                      <TableCell className="font-medium text-primary text-sm">{school.schoolName}</TableCell>
+                      <TableCell><div className="flex flex-col"><span className="text-sm">{school.county}</span><span className="text-xs text-muted-foreground">{school.subcounty}</span></div></TableCell>
+                      <TableCell><div className="flex flex-wrap gap-1">{school.flaggedReasons.slice(0, 2).map((r, i) => <Badge key={i} variant="secondary" className="text-[10px]">{r}</Badge>)}</div></TableCell>
+                      <TableCell className="text-right font-mono text-sm">{formatNumber(school.reportedEnrollment)}</TableCell>
                       <TableCell className="text-right font-mono text-destructive">{school.verifiedTeachers}</TableCell>
-                      <TableCell className="text-right font-mono font-medium text-destructive">{formatCurrency(school.financialExposure)}</TableCell>
+                      <TableCell className="text-right font-mono font-medium text-destructive text-sm">{formatCurrency(school.financialExposure)}</TableCell>
+                      <TableCell><div className="flex flex-col gap-1"><StatusBadge status={school.riskLevel} /><span className="text-[10px] font-mono text-muted-foreground">{school.riskScore}</span></div></TableCell>
+                      <TableCell><span className="text-xs font-medium">{school.status}</span></TableCell>
                       <TableCell>
-                        <div className="flex flex-col gap-1 items-start">
-                           <StatusBadge status={school.riskLevel} />
-                           <span className="text-[10px] font-mono text-muted-foreground">Score: {school.riskScore}</span>
+                        <div className="flex gap-1">
+                          {school.status !== "Field Verification" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs border-amber-500/50 text-amber-400" disabled={updating === school.id}
+                              onClick={() => updateSchoolStatus(school.id, "Field Verification")}>Verify</Button>
+                          )}
+                          {school.status !== "Reviewed" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs border-emerald-500/50 text-emerald-400" disabled={updating === school.id}
+                              onClick={() => updateSchoolStatus(school.id, "Reviewed")}>Clear</Button>
+                          )}
                         </div>
                       </TableCell>
-                      <TableCell><span className="text-xs font-medium uppercase tracking-wider">{school.status.replace('_', ' ')}</span></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -151,6 +195,10 @@ export default function GhostDetection() {
         </TabsContent>
 
         <TabsContent value="learners" className="space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <Badge variant="destructive" className="text-xs">{learners?.length || 0} Suspected Ghost Learners</Badge>
+            <span className="text-xs text-muted-foreground">Confirm or clear individual learner ghost flags</span>
+          </div>
           <Card>
             <div className="overflow-x-auto">
               <Table>
@@ -161,37 +209,40 @@ export default function GhostDetection() {
                     <TableHead>County</TableHead>
                     <TableHead>Detection Method</TableHead>
                     <TableHead>Confidence</TableHead>
-                    <TableHead className="text-right">Financial Impact</TableHead>
+                    <TableHead className="text-right">Impact</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loadingLearners ? (
-                    Array(5).fill(0).map((_, i) => (
-                      <TableRow key={i}>
-                        <TableCell colSpan={7}><Skeleton className="h-6 w-full" /></TableCell>
-                      </TableRow>
-                    ))
-                  ) : learners?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">No suspected learners found.</TableCell>
-                    </TableRow>
+                    Array(5).fill(0).map((_, i) => <TableRow key={i}><TableCell colSpan={8}><Skeleton className="h-6 w-full" /></TableCell></TableRow>)
                   ) : learners?.map((learner) => (
                     <TableRow key={learner.id}>
-                      <TableCell className="font-mono text-sm">{learner.referenceId}</TableCell>
-                      <TableCell className="font-medium text-primary">{learner.school}</TableCell>
-                      <TableCell className="text-sm">{learner.county}</TableCell>
-                      <TableCell className="text-sm">{learner.detectionMethod}</TableCell>
+                      <TableCell className="font-mono text-xs">{learner.referenceId}</TableCell>
+                      <TableCell className="font-medium text-primary text-sm">{learner.school}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{learner.county}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{learner.detectionMethod}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
-                            <div className="h-full bg-primary" style={{ width: `${learner.confidenceScore}%` }} />
-                          </div>
+                          <div className="w-12 h-1.5 bg-secondary rounded-full overflow-hidden"><div className="h-full bg-destructive" style={{ width: `${learner.confidenceScore}%` }} /></div>
                           <span className="text-xs font-mono">{learner.confidenceScore}%</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-destructive">{formatCurrency(learner.financialImpact)}</TableCell>
-                      <TableCell><StatusBadge status={learner.status === 'investigating' ? 'amber' : 'red'} label={learner.status} /></TableCell>
+                      <TableCell className="text-right font-mono text-destructive text-xs">{formatCurrency(learner.financialImpact)}</TableCell>
+                      <TableCell><StatusBadge status={learner.status === "Confirmed" ? "red" : learner.status === "Under Review" ? "amber" : "default"} label={learner.status} /></TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          {learner.status !== "Confirmed" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs border-destructive/50 text-destructive" disabled={updating === learner.id}
+                              onClick={() => updateLearnerStatus(learner.id, "Confirmed")}>Confirm</Button>
+                          )}
+                          {learner.status !== "Cleared" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs border-emerald-500/50 text-emerald-400" disabled={updating === learner.id}
+                              onClick={() => updateLearnerStatus(learner.id, "Cleared")}>Clear</Button>
+                          )}
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

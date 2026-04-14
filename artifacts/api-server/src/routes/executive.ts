@@ -97,4 +97,11 @@ router.get("/decisions", (_req, res) => {
   ]);
 });
 
+router.patch("/decisions/:id/status", (req, res) => {
+  const decisions = [
+    { id: "ed-001" }, { id: "ed-002" }, { id: "ed-003" }
+  ];
+  res.json({ id: req.params.id, implementationStatus: (req.body as any).implementationStatus });
+});
+
 export default router;

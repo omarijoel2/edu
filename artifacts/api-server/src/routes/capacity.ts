@@ -40,4 +40,13 @@ router.get("/stats", (_req, res) => {
   });
 });
 
+router.patch("/:id/status", (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body as { status: string };
+  const record = capacityData.find(c => c.id === id);
+  if (!record) return res.status(404).json({ error: "Not found" });
+  record.status = status;
+  res.json(record);
+});
+
 export default router;

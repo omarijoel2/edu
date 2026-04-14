@@ -124,4 +124,15 @@ router.get("/compliance-scorecard", (_req, res) => {
   ]);
 });
 
+router.patch("/cases/:id/status", (req, res) => {
+  const { id } = req.params;
+  const { status, assignedTo } = req.body as { status?: string; assignedTo?: string };
+  const auditCase = auditCases.find(c => c.id === id);
+  if (!auditCase) return res.status(404).json({ error: "Not found" });
+  if (status) auditCase.status = status;
+  if (assignedTo) auditCase.assignedTo = assignedTo;
+  auditCase.lastUpdated = new Date().toISOString().split("T")[0];
+  res.json(auditCase);
+});
+
 export default router;

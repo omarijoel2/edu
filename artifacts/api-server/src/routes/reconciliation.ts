@@ -3,16 +3,7 @@ import { Router } from "express";
 const router = Router();
 
 router.get("/discrepancies", (_req, res) => {
-  res.json([
-    { id: "rd-001", sourceSystem: "NEMIS", targetSystem: "KUCCPS", entityType: "Learner", entityName: "Secondary Completions 2023", discrepancyType: "Record Count Mismatch", severity: "critical", status: "detected", detectedDate: "2024-01-15" },
-    { id: "rd-002", sourceSystem: "NEMIS", targetSystem: "TSC", entityType: "School", entityName: "Teacher Deployment Alignment", discrepancyType: "Institutional Mismatch", severity: "high", status: "under_review", detectedDate: "2024-01-18" },
-    { id: "rd-003", sourceSystem: "KUCCPS", targetSystem: "NEMIS", entityType: "Learner", entityName: "Placement vs Enrollment", discrepancyType: "Missing Records", severity: "high", status: "detected", detectedDate: "2024-01-20" },
-    { id: "rd-004", sourceSystem: "Treasury/IFMIS", targetSystem: "NEMIS", entityType: "Institution", entityName: "Capitation Funding Recipients", discrepancyType: "Enrollment-Funding Gap", severity: "critical", status: "escalated", detectedDate: "2024-01-10" },
-    { id: "rd-005", sourceSystem: "NEMIS", targetSystem: "School Registry", entityType: "School", entityName: "School Existence Validation", discrepancyType: "Unregistered Institutions", severity: "high", status: "under_review", detectedDate: "2024-01-22" },
-    { id: "rd-006", sourceSystem: "TSC", targetSystem: "NEMIS", entityType: "Teacher", entityName: "Teacher-School Assignment", discrepancyType: "Missing Teacher Records", severity: "medium", status: "resolved", detectedDate: "2023-12-15" },
-    { id: "rd-007", sourceSystem: "NEMIS", targetSystem: "KUCCPS", entityType: "Learner", entityName: "KCSE Certificate Holders", discrepancyType: "Qualification Mismatch", severity: "medium", status: "under_review", detectedDate: "2024-01-28" },
-    { id: "rd-008", sourceSystem: "Treasury/IFMIS", targetSystem: "TSC", entityType: "Institution", entityName: "Payroll vs Deployment Alignment", discrepancyType: "Payment Mismatch", severity: "high", status: "detected", detectedDate: "2024-01-30" },
-  ]);
+  res.json(discrepancyData);
 });
 
 router.get("/confidence-index", (_req, res) => {
@@ -35,6 +26,24 @@ router.get("/stats", (_req, res) => {
     systemsReconciled: 6,
     lastRunDate: "2024-02-01",
   });
+});
+
+const discrepancyData = [
+  { id: "rd-001", sourceSystem: "NEMIS", targetSystem: "KUCCPS", entityType: "Learner", entityName: "Secondary Completions 2023", discrepancyType: "Record Count Mismatch", severity: "critical", status: "detected", detectedDate: "2024-01-15" },
+  { id: "rd-002", sourceSystem: "NEMIS", targetSystem: "TSC", entityType: "School", entityName: "Teacher Deployment Alignment", discrepancyType: "Institutional Mismatch", severity: "high", status: "under_review", detectedDate: "2024-01-18" },
+  { id: "rd-003", sourceSystem: "KUCCPS", targetSystem: "NEMIS", entityType: "Learner", entityName: "Placement vs Enrollment", discrepancyType: "Missing Records", severity: "high", status: "detected", detectedDate: "2024-01-20" },
+  { id: "rd-004", sourceSystem: "Treasury/IFMIS", targetSystem: "NEMIS", entityType: "Institution", entityName: "Capitation Funding Recipients", discrepancyType: "Enrollment-Funding Gap", severity: "critical", status: "escalated", detectedDate: "2024-01-10" },
+  { id: "rd-005", sourceSystem: "NEMIS", targetSystem: "School Registry", entityType: "School", entityName: "School Existence Validation", discrepancyType: "Unregistered Institutions", severity: "high", status: "under_review", detectedDate: "2024-01-22" },
+  { id: "rd-006", sourceSystem: "TSC", targetSystem: "NEMIS", entityType: "Teacher", entityName: "Teacher-School Assignment", discrepancyType: "Missing Teacher Records", severity: "medium", status: "resolved", detectedDate: "2023-12-15" },
+];
+
+router.patch("/discrepancies/:id/status", (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body as { status: string };
+  const record = discrepancyData.find(d => d.id === id);
+  if (!record) return res.status(404).json({ error: "Not found" });
+  record.status = status;
+  res.json(record);
 });
 
 export default router;
