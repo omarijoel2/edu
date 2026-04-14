@@ -7,10 +7,11 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import {
   Building2, Users, AlertTriangle, CheckCircle, Flag, TrendingDown,
-  ArrowRightLeft, Zap, TrendingUp, Minus, ArrowUpRight, Info,
-  Play, FileText, CheckSquare,
+  ArrowRightLeft, Zap, TrendingUp, Minus, Play, CheckSquare,
+  ChevronDown, ChevronUp, Plus, MapPin, BookOpen, Shield,
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
@@ -36,12 +37,16 @@ interface AlignmentRecord {
   ptrActual: number; ptrTarget: number; capacityStatus: string;
   teacherStatus: string; alignmentStatus: string; riskScore: number;
 }
+interface CountyBreakdown { county: string; schoolsAffected: number; ptrChange: number; utilizationChange: number }
+interface ScenarioMetrics { overcrowdedSchools: number; avgPTR: number; learnersOverCapacity: number; utilizationAvg: number; classroomDeficit: number; teacherDeficit: number }
 interface Scenario {
-  id: string; name: string; description: string; scope: string;
-  category: string; status: string; estimatedCost: string; timeline: string;
-  baseline: { overcrowdedSchools: number; avgPTR: number; learnersOverCapacity: number; utilizationAvg: number };
-  projected: { overcrowdedSchools: number; avgPTR: number; learnersOverCapacity: number; utilizationAvg: number };
-  impact: { overcrowdedReduction: number; ptrImprovement: number; investmentPriority: string; beneficiaries: number };
+  id: string; name: string; description: string; scope: string; category: string;
+  status: string; estimatedCost: string; timeline: string; confidence: number;
+  methodology: string;
+  countyBreakdown: CountyBreakdown[];
+  baseline: ScenarioMetrics;
+  projected: ScenarioMetrics;
+  impact: { overcrowdedReduction: number; ptrImprovement: number; investmentPriority: string; beneficiaries: number; budgetPerBeneficiary: string };
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -180,12 +185,21 @@ function UtilizationTable({ data, loading, onFlag }: {
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
+const EMPTY_FORM = { name: "", description: "", category: "Infrastructure", scope: "National", timeline: "12 months", estimatedCost: "", newClassrooms: 0, teachersRedeployed: 0, enrollmentGrowthPct: 0 };
+
 export default function Capacity() {
   const [section, setSection] = useSection("overview");
   const queryClient = useQueryClient();
   const [levelFilter, setLevelFilter] = useState("all");
   const [alignFilter, setAlignFilter] = useState("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  // Scenario state
+  const [scCategoryFilter, setScCategoryFilter] = useState("all");
+  const [scStatusFilter, setScStatusFilter] = useState("all");
+  const [expandedReport, setExpandedReport] = useState<string | null>(null);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [builderLoading, setBuilderLoading] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const { data: stats, isLoading: loadingStats } = useQuery<CapacityStats>({
     queryKey: ["capacity-stats"],
@@ -216,9 +230,12 @@ export default function Capacity() {
     queryFn: () => fetch(`${BASE}/api/capacity/alignment?${alignParams}`).then(r => r.json()),
   });
 
+  const scParams = new URLSearchParams();
+  if (scCategoryFilter !== "all") scParams.set("category", scCategoryFilter);
+  if (scStatusFilter !== "all") scParams.set("status", scStatusFilter);
   const { data: scenarios, isLoading: loadingScenarios } = useQuery<Scenario[]>({
-    queryKey: ["capacity-scenarios"],
-    queryFn: () => fetch(`${BASE}/api/capacity/scenarios`).then(r => r.json()),
+    queryKey: ["capacity-scenarios", scCategoryFilter, scStatusFilter],
+    queryFn: () => fetch(`${BASE}/api/capacity/scenarios?${scParams}`).then(r => r.json()),
   });
 
   const flagStatus = async (id: string, status: string) => {
@@ -240,6 +257,20 @@ export default function Capacity() {
       });
       await queryClient.invalidateQueries({ queryKey: ["capacity-scenarios"] });
     } finally { setActionLoading(null); }
+  };
+
+  const createScenario = async () => {
+    if (!form.name.trim()) return;
+    setBuilderLoading(true);
+    try {
+      await fetch(`${BASE}/api/capacity/scenarios`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      await queryClient.invalidateQueries({ queryKey: ["capacity-scenarios"] });
+      setForm(EMPTY_FORM);
+      setShowBuilder(false);
+    } finally { setBuilderLoading(false); }
   };
 
   const sectionMeta: Record<string, { title: string; description: string }> = {
@@ -519,94 +550,328 @@ export default function Capacity() {
 
         {/* ─── SCENARIOS ─── */}
         <TabsContent value="scenarios" className="space-y-4">
-          <div className="flex items-center gap-3">
-            <Badge variant="outline" className="text-xs">{scenarios?.length || 0} Scenarios</Badge>
-            <span className="text-xs text-muted-foreground">What-if models — baseline vs projected national capacity metrics</span>
+
+          {/* Toolbar */}
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <Badge variant="outline" className="text-xs">{scenarios?.length || 0} Scenarios</Badge>
+              <Select value={scCategoryFilter} onValueChange={setScCategoryFilter}>
+                <SelectTrigger className="w-[170px] h-8 text-xs"><SelectValue placeholder="Category" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  <SelectItem value="Infrastructure">Infrastructure</SelectItem>
+                  <SelectItem value="Teacher Redeployment">Teacher Redeployment</SelectItem>
+                  <SelectItem value="Enrollment Projection">Enrollment Projection</SelectItem>
+                  <SelectItem value="Infrastructure Repurposing">Infrastructure Repurposing</SelectItem>
+                  <SelectItem value="Policy">Policy</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={scStatusFilter} onValueChange={setScStatusFilter}>
+                <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="Status" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="modelled">Modelled</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 border-primary/40 text-primary"
+              onClick={() => setShowBuilder(v => !v)}>
+              {showBuilder ? <ChevronUp className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+              {showBuilder ? "Close Builder" : "New Scenario"}
+            </Button>
           </div>
+
+          {/* Scenario Builder */}
+          {showBuilder && (
+            <Card className="border-primary/30 bg-primary/5">
+              <CardHeader className="pb-3 pt-4">
+                <CardTitle className="text-sm flex items-center gap-2"><Zap className="h-4 w-4 text-primary" />Scenario Builder</CardTitle>
+                <CardDescription className="text-xs">Define parameters — the capacity engine will compute projected national metrics.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2">
+                    <label className="text-xs text-muted-foreground mb-1 block">Scenario Name *</label>
+                    <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                      placeholder="e.g. Build 200 Classrooms in Nairobi..." className="h-8 text-xs" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="text-xs text-muted-foreground mb-1 block">Description</label>
+                    <Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                      placeholder="Briefly describe the intervention..." className="h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">Category</label>
+                    <Select value={form.category} onValueChange={v => setForm(f => ({ ...f, category: v }))}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Infrastructure">Infrastructure</SelectItem>
+                        <SelectItem value="Teacher Redeployment">Teacher Redeployment</SelectItem>
+                        <SelectItem value="Enrollment Projection">Enrollment Projection</SelectItem>
+                        <SelectItem value="Infrastructure Repurposing">Infrastructure Repurposing</SelectItem>
+                        <SelectItem value="Policy">Policy</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">Scope</label>
+                    <Select value={form.scope} onValueChange={v => setForm(f => ({ ...f, scope: v }))}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="National">National</SelectItem>
+                        <SelectItem value="ASAL Counties">ASAL Counties</SelectItem>
+                        <SelectItem value="Nairobi">Nairobi</SelectItem>
+                        <SelectItem value="Mombasa">Mombasa</SelectItem>
+                        <SelectItem value="Kisumu">Kisumu</SelectItem>
+                        <SelectItem value="Turkana">Turkana</SelectItem>
+                        <SelectItem value="Wajir">Wajir</SelectItem>
+                        <SelectItem value="Mandera">Mandera</SelectItem>
+                        <SelectItem value="Garissa">Garissa</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">Timeline</label>
+                    <Select value={form.timeline} onValueChange={v => setForm(f => ({ ...f, timeline: v }))}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="3 months">3 months</SelectItem>
+                        <SelectItem value="6 months">6 months</SelectItem>
+                        <SelectItem value="9 months">9 months</SelectItem>
+                        <SelectItem value="12 months">12 months</SelectItem>
+                        <SelectItem value="18 months">18 months</SelectItem>
+                        <SelectItem value="24 months">24 months</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">Estimated Cost</label>
+                    <Input value={form.estimatedCost} onChange={e => setForm(f => ({ ...f, estimatedCost: e.target.value }))}
+                      placeholder="e.g. KES 50M" className="h-8 text-xs" />
+                  </div>
+                </div>
+
+                {/* Parameters */}
+                <div className="border-t pt-3">
+                  <p className="text-xs text-muted-foreground mb-3 font-mono uppercase tracking-wider">Intervention Parameters</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">New Classrooms</label>
+                      <Input type="number" min={0} value={form.newClassrooms}
+                        onChange={e => setForm(f => ({ ...f, newClassrooms: parseInt(e.target.value) || 0 }))}
+                        className="h-8 text-xs font-mono" />
+                      <p className="text-[10px] text-muted-foreground mt-0.5">@ 40 learners / classroom</p>
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Teachers Redeployed</label>
+                      <Input type="number" min={0} value={form.teachersRedeployed}
+                        onChange={e => setForm(f => ({ ...f, teachersRedeployed: parseInt(e.target.value) || 0 }))}
+                        className="h-8 text-xs font-mono" />
+                      <p className="text-[10px] text-muted-foreground mt-0.5">↓ 0.044 PTR per teacher</p>
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Enrollment Growth %</label>
+                      <Input type="number" min={0} max={30} value={form.enrollmentGrowthPct}
+                        onChange={e => setForm(f => ({ ...f, enrollmentGrowthPct: parseFloat(e.target.value) || 0 }))}
+                        className="h-8 text-xs font-mono" />
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Applied to national baseline</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setShowBuilder(false); setForm(EMPTY_FORM); }}>Cancel</Button>
+                  <Button size="sm" className="h-8 text-xs gap-1.5" disabled={!form.name.trim() || builderLoading} onClick={createScenario}>
+                    <Play className="h-3 w-3" />{builderLoading ? "Running model…" : "Run Model"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Scenario cards */}
           <div className="space-y-3">
             {loadingScenarios ? Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-48 w-full" />) :
-            scenarios?.map(sc => (
-              <Card key={sc.id} className={sc.impact.investmentPriority === "Critical" ? "border-destructive/20" : ""}>
-                <CardContent className="py-4 px-5">
-                  <div className="flex items-start justify-between gap-4 mb-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <StatusBadge status={sc.status} />
-                        <Badge variant="outline" className="text-[10px] text-muted-foreground">{sc.category}</Badge>
-                        <Badge variant="outline" className={`text-[10px] ${sc.impact.investmentPriority === "Critical" ? "text-destructive border-destructive/30" : sc.impact.investmentPriority === "High" ? "text-orange-400 border-orange-500/30" : "text-amber-400 border-amber-500/30"}`}>
-                          {sc.impact.investmentPriority} Priority
-                        </Badge>
+            scenarios?.map(sc => {
+              const isExpanded = expandedReport === sc.id;
+              const priorityCls = sc.impact.investmentPriority === "Critical" ? "text-destructive border-destructive/30" : sc.impact.investmentPriority === "High" ? "text-orange-400 border-orange-500/30" : "text-amber-400 border-amber-500/30";
+              const confidenceColor = sc.confidence >= 80 ? "bg-emerald-500" : sc.confidence >= 65 ? "bg-amber-500" : "bg-destructive";
+              return (
+                <Card key={sc.id} className={sc.impact.investmentPriority === "Critical" ? "border-destructive/20" : ""}>
+                  <CardContent className="py-4 px-5">
+                    {/* Card header row */}
+                    <div className="flex items-start justify-between gap-4 mb-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <StatusBadge status={sc.status} />
+                          <Badge variant="outline" className="text-[10px] text-muted-foreground">{sc.category}</Badge>
+                          <Badge variant="outline" className={`text-[10px] ${priorityCls}`}>{sc.impact.investmentPriority} Priority</Badge>
+                        </div>
+                        <h3 className="font-semibold text-sm">{sc.name}</h3>
+                        <p className="text-xs text-muted-foreground mt-0.5">{sc.description}</p>
+                        <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1.5 text-[10px] text-muted-foreground">
+                          <span className="flex items-center gap-1"><MapPin className="h-2.5 w-2.5" />{sc.scope}</span>
+                          <span>Cost: <span className="text-primary font-mono">{sc.estimatedCost}</span></span>
+                          <span>Timeline: {sc.timeline}</span>
+                          <span>Beneficiaries: <span className="font-mono text-primary">{formatNumber(sc.impact.beneficiaries)}</span></span>
+                          <span>Budget/beneficiary: <span className="font-mono text-primary">{sc.impact.budgetPerBeneficiary}</span></span>
+                        </div>
                       </div>
-                      <h3 className="font-semibold text-sm">{sc.name}</h3>
-                      <p className="text-xs text-muted-foreground mt-1">{sc.description}</p>
-                      <div className="flex gap-4 mt-1.5 text-[10px] text-muted-foreground">
-                        <span>Scope: {sc.scope}</span>
-                        <span>Cost: <span className="text-primary font-mono">{sc.estimatedCost}</span></span>
-                        <span>Timeline: {sc.timeline}</span>
-                        <span>Beneficiaries: <span className="font-mono text-primary">{formatNumber(sc.impact.beneficiaries)}</span></span>
-                      </div>
-                    </div>
-                    <div className="flex gap-1.5 shrink-0">
-                      {sc.status === "draft" && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-blue-500/40 text-blue-400"
-                          disabled={actionLoading === sc.id} onClick={() => advanceScenario(sc.id, "modelled")}>
-                          <Play className="h-3 w-3" />Model
-                        </Button>
-                      )}
-                      {sc.status === "modelled" && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-emerald-500/40 text-emerald-400"
-                          disabled={actionLoading === sc.id} onClick={() => advanceScenario(sc.id, "approved")}>
-                          <CheckSquare className="h-3 w-3" />Approve
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Baseline vs Projected comparison */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-secondary/40 rounded p-3">
-                      <div className="text-[10px] font-mono text-muted-foreground mb-2">BASELINE (Current)</div>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                        {[
-                          { label: "Overcrowded Schools", value: formatNumber(sc.baseline.overcrowdedSchools) },
-                          { label: "Avg PTR", value: `${sc.baseline.avgPTR}:1` },
-                          { label: "Learners Over Cap", value: formatNumber(sc.baseline.learnersOverCapacity) },
-                          { label: "Avg Utilization", value: `${sc.baseline.utilizationAvg}%` },
-                        ].map(m => (
-                          <div key={m.label}>
-                            <div className="text-[10px] text-muted-foreground">{m.label}</div>
-                            <div className="font-mono text-xs font-semibold">{m.value}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="bg-primary/5 border border-primary/20 rounded p-3">
-                      <div className="text-[10px] font-mono text-primary mb-2">PROJECTED (After Scenario)</div>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                        {[
-                          { label: "Overcrowded Schools", value: formatNumber(sc.projected.overcrowdedSchools), base: sc.baseline.overcrowdedSchools, proj: sc.projected.overcrowdedSchools },
-                          { label: "Avg PTR", value: `${sc.projected.avgPTR}:1`, base: sc.baseline.avgPTR, proj: sc.projected.avgPTR },
-                          { label: "Learners Over Cap", value: formatNumber(sc.projected.learnersOverCapacity), base: sc.baseline.learnersOverCapacity, proj: sc.projected.learnersOverCapacity },
-                          { label: "Avg Utilization", value: `${sc.projected.utilizationAvg}%`, base: sc.baseline.utilizationAvg, proj: sc.projected.utilizationAvg },
-                        ].map(m => (
-                          <div key={m.label}>
-                            <div className="text-[10px] text-muted-foreground">{m.label}</div>
+                      {/* Confidence + actions */}
+                      <div className="shrink-0 flex flex-col items-end gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="text-right">
+                            <div className="text-[10px] text-muted-foreground">Model confidence</div>
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs font-semibold">{m.value}</span>
-                              {m.proj !== m.base && (
-                                <span className={`font-mono text-[10px] ${m.proj < m.base ? "text-emerald-400" : "text-destructive"}`}>
-                                  {m.proj < m.base ? "↓" : "↑"}{Math.abs(Math.round((m.proj - m.base) * 10) / 10)}
-                                </span>
-                              )}
+                              <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${confidenceColor}`} style={{ width: `${sc.confidence}%` }} />
+                              </div>
+                              <span className={`font-mono text-xs ${sc.confidence >= 80 ? "text-emerald-400" : sc.confidence >= 65 ? "text-amber-400" : "text-destructive"}`}>{sc.confidence}%</span>
                             </div>
                           </div>
-                        ))}
+                        </div>
+                        <div className="flex gap-1.5">
+                          {sc.status === "draft" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-blue-500/40 text-blue-400"
+                              disabled={actionLoading === sc.id} onClick={() => advanceScenario(sc.id, "modelled")}>
+                              <Play className="h-3 w-3" />Model
+                            </Button>
+                          )}
+                          {sc.status === "modelled" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-emerald-500/40 text-emerald-400"
+                              disabled={actionLoading === sc.id} onClick={() => advanceScenario(sc.id, "approved")}>
+                              <CheckSquare className="h-3 w-3" />Approve
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-muted-foreground"
+                            onClick={() => setExpandedReport(isExpanded ? null : sc.id)}>
+                            {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                            {isExpanded ? "Hide" : "Report"}
+                          </Button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+
+                    {/* Baseline vs Projected */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-secondary/40 rounded p-3">
+                        <div className="text-[10px] font-mono text-muted-foreground mb-2">BASELINE (Current)</div>
+                        <div className="grid grid-cols-3 gap-x-3 gap-y-1.5">
+                          {[
+                            { label: "Overcrowded", value: formatNumber(sc.baseline.overcrowdedSchools) },
+                            { label: "Avg PTR", value: `${sc.baseline.avgPTR}:1` },
+                            { label: "Learners Over Cap", value: formatNumber(sc.baseline.learnersOverCapacity) },
+                            { label: "Avg Utilization", value: `${sc.baseline.utilizationAvg}%` },
+                            { label: "Classroom Deficit", value: formatNumber(sc.baseline.classroomDeficit) },
+                            { label: "Teacher Deficit", value: formatNumber(sc.baseline.teacherDeficit) },
+                          ].map(m => (
+                            <div key={m.label}>
+                              <div className="text-[10px] text-muted-foreground leading-tight">{m.label}</div>
+                              <div className="font-mono text-xs font-semibold">{m.value}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="bg-primary/5 border border-primary/20 rounded p-3">
+                        <div className="text-[10px] font-mono text-primary mb-2">PROJECTED (After Scenario)</div>
+                        <div className="grid grid-cols-3 gap-x-3 gap-y-1.5">
+                          {[
+                            { label: "Overcrowded", base: sc.baseline.overcrowdedSchools, proj: sc.projected.overcrowdedSchools, fmt: formatNumber },
+                            { label: "Avg PTR", base: sc.baseline.avgPTR, proj: sc.projected.avgPTR, suffix: ":1", fmt: (v: number) => `${v}` },
+                            { label: "Learners Over Cap", base: sc.baseline.learnersOverCapacity, proj: sc.projected.learnersOverCapacity, fmt: formatNumber },
+                            { label: "Avg Utilization", base: sc.baseline.utilizationAvg, proj: sc.projected.utilizationAvg, suffix: "%", fmt: (v: number) => `${v}` },
+                            { label: "Classroom Deficit", base: sc.baseline.classroomDeficit, proj: sc.projected.classroomDeficit, fmt: formatNumber },
+                            { label: "Teacher Deficit", base: sc.baseline.teacherDeficit, proj: sc.projected.teacherDeficit, fmt: formatNumber },
+                          ].map(m => {
+                            const diff = Math.round((m.proj - m.base) * 10) / 10;
+                            const better = m.proj < m.base;
+                            return (
+                              <div key={m.label}>
+                                <div className="text-[10px] text-muted-foreground leading-tight">{m.label}</div>
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  <span className="font-mono text-xs font-semibold">{m.fmt(m.proj)}{m.suffix ?? ""}</span>
+                                  {diff !== 0 && (
+                                    <span className={`font-mono text-[10px] ${better ? "text-emerald-400" : "text-destructive"}`}>
+                                      {better ? "↓" : "↑"}{Math.abs(diff)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Expanded Report */}
+                    {isExpanded && (
+                      <div className="mt-4 space-y-4 border-t pt-4">
+
+                        {/* Methodology */}
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1.5">
+                            <BookOpen className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Methodology</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground bg-secondary/30 rounded p-2.5 leading-relaxed">{sc.methodology}</p>
+                        </div>
+
+                        {/* County breakdown */}
+                        {sc.countyBreakdown.length > 0 && (
+                          <div>
+                            <div className="flex items-center gap-1.5 mb-1.5">
+                              <MapPin className="h-3 w-3 text-muted-foreground" />
+                              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">County-Level Impact</span>
+                            </div>
+                            <div className="rounded border border-border overflow-hidden">
+                              <Table>
+                                <TableHeader><TableRow className="bg-secondary/30">
+                                  <TableHead className="text-xs py-2">County</TableHead>
+                                  <TableHead className="text-right text-xs py-2">Schools Affected</TableHead>
+                                  <TableHead className="text-right text-xs py-2">PTR Change</TableHead>
+                                  <TableHead className="text-right text-xs py-2">Utilization Change</TableHead>
+                                </TableRow></TableHeader>
+                                <TableBody>
+                                  {sc.countyBreakdown.map(cb => (
+                                    <TableRow key={cb.county}>
+                                      <TableCell className="py-1.5 font-medium text-xs">{cb.county}</TableCell>
+                                      <TableCell className="py-1.5 text-right font-mono text-xs">{formatNumber(cb.schoolsAffected)}</TableCell>
+                                      <TableCell className={`py-1.5 text-right font-mono text-xs ${cb.ptrChange < 0 ? "text-emerald-400" : "text-destructive"}`}>
+                                        {cb.ptrChange > 0 ? "+" : ""}{cb.ptrChange}
+                                      </TableCell>
+                                      <TableCell className={`py-1.5 text-right font-mono text-xs ${cb.utilizationChange < 0 ? "text-emerald-400" : "text-amber-400"}`}>
+                                        {cb.utilizationChange > 0 ? "+" : ""}{cb.utilizationChange}%
+                                      </TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Impact summary row */}
+                        <div className="grid grid-cols-4 gap-2">
+                          {[
+                            { label: "Overcrowded Schools Δ", value: sc.impact.overcrowdedReduction > 0 ? `+${sc.impact.overcrowdedReduction}` : `${sc.impact.overcrowdedReduction}`, good: sc.impact.overcrowdedReduction < 0 },
+                            { label: "PTR Improvement", value: sc.impact.ptrImprovement > 0 ? `+${sc.impact.ptrImprovement}` : `${sc.impact.ptrImprovement}`, good: sc.impact.ptrImprovement < 0 },
+                            { label: "Total Beneficiaries", value: formatNumber(sc.impact.beneficiaries), good: true },
+                            { label: "Budget / Beneficiary", value: sc.impact.budgetPerBeneficiary, good: null },
+                          ].map(m => (
+                            <div key={m.label} className="bg-secondary/30 rounded p-2.5">
+                              <div className="text-[10px] text-muted-foreground">{m.label}</div>
+                              <div className={`font-mono text-sm font-bold ${m.good === true ? "text-emerald-400" : m.good === false ? "text-destructive" : "text-primary"}`}>{m.value}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         </TabsContent>
 
