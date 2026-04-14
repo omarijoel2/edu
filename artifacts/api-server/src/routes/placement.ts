@@ -197,6 +197,58 @@ const scenarios = [
 
 const scenarioRunLog: any[] = [];
 
+// ─── Multi-Cycle National Trends ──────────────────────────────────────────────
+
+router.get("/trends", (_req, res) => {
+  res.json({
+    cycles: ["2021", "2022", "2023", "2024"],
+    national: [
+      { cycle: "2021", totalApplications: 698000, qualifiedApplicants: 152400, offersIssued: 122800, enrollments: 113200, conversionRate: 92.2, avgFillRate: 81.4, placementLeakage: 9600, overSubscribed: 224, underSubscribed: 168 },
+      { cycle: "2022", totalApplications: 736000, qualifiedApplicants: 163800, offersIssued: 132400, enrollments: 123600, conversionRate: 93.4, avgFillRate: 83.8, placementLeakage: 8800, overSubscribed: 248, underSubscribed: 158 },
+      { cycle: "2023", totalApplications: 782000, qualifiedApplicants: 174200, offersIssued: 141200, enrollments: 133400, conversionRate: 94.1, avgFillRate: 85.6, placementLeakage: 7840, overSubscribed: 268, underSubscribed: 150 },
+      { cycle: "2024", totalApplications: 824000, qualifiedApplicants: 184200, offersIssued: 148400, enrollments: 142800, conversionRate: 94.8, avgFillRate: 87.3, placementLeakage: 7420, overSubscribed: 284, underSubscribed: 142 },
+    ],
+    byCategory: [
+      { category: "STEM",             avgFillRate: [78.2, 82.4, 86.8, 89.4], demandGrowth: "+14.4%", trendDirection: "up" },
+      { category: "Health Sciences",  avgFillRate: [92.4, 94.2, 96.4, 97.2], demandGrowth: "+5.2%",  trendDirection: "up" },
+      { category: "Education",        avgFillRate: [84.2, 82.8, 80.4, 78.2], demandGrowth: "-7.1%",  trendDirection: "down" },
+      { category: "Arts & Humanities",avgFillRate: [62.4, 58.8, 54.2, 50.6], demandGrowth: "-18.9%", trendDirection: "down" },
+      { category: "Business",         avgFillRate: [88.4, 89.2, 90.4, 91.8], demandGrowth: "+3.8%",  trendDirection: "up" },
+      { category: "Engineering",      avgFillRate: [82.4, 86.2, 90.4, 93.8], demandGrowth: "+13.8%", trendDirection: "up" },
+      { category: "Agriculture",      avgFillRate: [54.8, 50.4, 45.2, 40.4], demandGrowth: "-26.3%", trendDirection: "down" },
+    ],
+    conversionTrend: [92.2, 93.4, 94.1, 94.8],
+    leakageTrend: [9600, 8800, 7840, 7420],
+    keyInsights: [
+      { type: "positive", text: "National conversion rate improved by 2.6pp over 4 cycles (92.2% → 94.8%)" },
+      { type: "positive", text: "Placement leakage fell by 22.7% (9,600 → 7,420) through improved KUCCPS digital onboarding" },
+      { type: "negative", text: "Agriculture category fill rate collapsed 14.4pp (54.8% → 40.4%) — accelerating programme-level risk" },
+      { type: "negative", text: "Arts & Humanities fill rate down 11.8pp — forced placements driving completion risk" },
+      { type: "positive", text: "STEM demand growing fastest — 14.4% demand growth, fill rate approaching saturation" },
+      { type: "warning",  text: "Education category fill rate declining despite science teacher shortage — preference mismatch persists" },
+    ],
+  });
+});
+
+// ─── County Equity ────────────────────────────────────────────────────────────
+
+router.get("/county-equity", (_req, res) => {
+  res.json([
+    { county: "Nairobi",       region: "Nairobi Metro",   totalApplicants: 84200, placementsReceived: 42800, placementRate: 50.8, asalFlag: false, bursaryEligible: 12840, bursaryReceived: 11840, bursaryCoverage: 92.2, avgDistanceKm: 8,  distanceBarrier: "low",    equityScore: 78, keyGap: "High-fee private institution bias" },
+    { county: "Kiambu",        region: "Central",         totalApplicants: 42800, placementsReceived: 20840, placementRate: 48.7, asalFlag: false, bursaryEligible: 8420,  bursaryReceived: 7640,  bursaryCoverage: 90.7, avgDistanceKm: 28, distanceBarrier: "low",    equityScore: 74, keyGap: "Urban-rural access gradient within county" },
+    { county: "Mombasa",       region: "Coast",           totalApplicants: 28400, placementsReceived: 11840, placementRate: 41.7, asalFlag: false, bursaryEligible: 6840,  bursaryReceived: 5840,  bursaryCoverage: 85.4, avgDistanceKm: 42, distanceBarrier: "medium", equityScore: 62, keyGap: "Limited coastal university options; Pwani uptake low" },
+    { county: "Kisumu",        region: "Nyanza",          totalApplicants: 24200, placementsReceived: 9840,  placementRate: 40.7, asalFlag: false, bursaryEligible: 5840,  bursaryReceived: 4840,  bursaryCoverage: 82.9, avgDistanceKm: 48, distanceBarrier: "medium", equityScore: 58, keyGap: "Maseno capacity insufficient for regional demand" },
+    { county: "Nakuru",        region: "Rift Valley",     totalApplicants: 36400, placementsReceived: 14840, placementRate: 40.8, asalFlag: false, bursaryEligible: 7240,  bursaryReceived: 5840,  bursaryCoverage: 80.7, avgDistanceKm: 38, distanceBarrier: "medium", equityScore: 56, keyGap: "Egerton underutilisation not attracting local students" },
+    { county: "Uasin Gishu",   region: "Rift Valley",     totalApplicants: 18400, placementsReceived: 7240,  placementRate: 39.3, asalFlag: false, bursaryEligible: 3840,  bursaryReceived: 2840,  bursaryCoverage: 74.0, avgDistanceKm: 52, distanceBarrier: "medium", equityScore: 52, keyGap: "Moi attrition risk reducing effective placement value" },
+    { county: "Nyeri",         region: "Central",         totalApplicants: 14200, placementsReceived: 5240,  placementRate: 36.9, asalFlag: false, bursaryEligible: 2840,  bursaryReceived: 2040,  bursaryCoverage: 71.8, avgDistanceKm: 68, distanceBarrier: "medium", equityScore: 48, keyGap: "DeKUT STEM bias excludes non-STEM applicants" },
+    { county: "Kilifi",        region: "Coast",           totalApplicants: 12800, placementsReceived: 3840,  placementRate: 30.0, asalFlag: true,  bursaryEligible: 3840,  bursaryReceived: 2440,  bursaryCoverage: 63.5, avgDistanceKm: 84, distanceBarrier: "high",   equityScore: 34, keyGap: "Pwani accommodation shortage; coastal ASAL access barriers" },
+    { county: "Turkana",       region: "ASAL North",      totalApplicants: 6420,  placementsReceived: 1480,  placementRate: 23.1, asalFlag: true,  bursaryEligible: 2840,  bursaryReceived: 1420,  bursaryCoverage: 50.0, avgDistanceKm: 184, distanceBarrier: "critical", equityScore: 22, keyGap: "Distance, cost, language barriers; no regional university" },
+    { county: "Mandera",       region: "ASAL North East", totalApplicants: 4840,  placementsReceived: 968,   placementRate: 20.0, asalFlag: true,  bursaryEligible: 2420,  bursaryReceived: 1080,  bursaryCoverage: 44.6, avgDistanceKm: 212, distanceBarrier: "critical", equityScore: 18, keyGap: "Critical access gap; nomadic disruption; 80% drop-off pre-enrollment" },
+    { county: "Wajir",         region: "ASAL North East", totalApplicants: 4280,  placementsReceived: 840,   placementRate: 19.6, asalFlag: true,  bursaryEligible: 2140,  bursaryReceived: 880,   bursaryCoverage: 41.1, avgDistanceKm: 228, distanceBarrier: "critical", equityScore: 16, keyGap: "Lowest placement rate nationally; inadequate pre-university support" },
+    { county: "Garissa",       region: "ASAL North East", totalApplicants: 5640,  placementsReceived: 1240,  placementRate: 22.0, asalFlag: true,  bursaryEligible: 2840,  bursaryReceived: 1320,  bursaryCoverage: 46.5, avgDistanceKm: 196, distanceBarrier: "critical", equityScore: 20, keyGap: "Garissa University capacity insufficient; bursary gaps; distance" },
+  ]);
+});
+
 router.get("/scenarios", (_req, res) => res.json(scenarios));
 
 router.post("/scenarios/:id/run", (req, res) => {

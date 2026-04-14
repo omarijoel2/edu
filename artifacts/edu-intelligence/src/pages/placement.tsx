@@ -7,9 +7,10 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  GraduationCap, ArrowRight, TrendingDown, Percent, AlertTriangle,
+  GraduationCap, ArrowRight, TrendingDown, TrendingUp, Percent, AlertTriangle,
   RefreshCw, CheckCircle, FlaskConical, Leaf, Building2,
   Users, BarChart4, ChevronRight, Target, BookOpen, Zap,
+  MapPin, ArrowUpRight, Minus, Globe,
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
@@ -74,6 +75,14 @@ export default function Placement() {
     queryKey: ["placement-scenarios"],
     queryFn: () => fetch(`${BASE}/api/placement/scenarios`).then(r => r.json()),
   });
+  const { data: trends, isLoading: loadingTrends } = useQuery<any>({
+    queryKey: ["placement-trends"],
+    queryFn: () => fetch(`${BASE}/api/placement/trends`).then(r => r.json()),
+  });
+  const { data: countyEquity, isLoading: loadingEquity } = useQuery<any[]>({
+    queryKey: ["placement-county-equity"],
+    queryFn: () => fetch(`${BASE}/api/placement/county-equity`).then(r => r.json()),
+  });
 
   const runScenario = async (id: string) => {
     setRunningScenario(id);
@@ -91,6 +100,8 @@ export default function Placement() {
     "attrition":      { title: "Completion & Attrition Risk",  description: "Historical completion rates, year-by-year attrition, academic mismatch indicators, and risk scoring for high-dropout placement patterns." },
     "sustainability":  { title: "Programme Sustainability",     description: "Sustainability scoring for all tracked programmes — enrollment trend, cost per graduate, market demand index, CUE accreditation status, and policy recommendations." },
     "scenarios":      { title: "Scenario Modelling",           description: "Policy scenario workspace — model the impact of capacity adjustments, cutoff changes, programme phase-outs, and equity rebalancing on national placement outcomes." },
+    "trends":         { title: "Multi-Cycle Trend Analysis",   description: "Four-cycle (2021–2024) national placement trends — conversion rate trajectory, leakage reduction, fill rate evolution by category, and key intelligence insights across placement cycles." },
+    "county-equity":  { title: "County Equity Analysis",       description: "Placement equity by county — application-to-placement rates, bursary coverage, distance barriers, and equity scores for all 12 tracked counties including ASAL regions." },
   };
   const currentMeta = sectionMeta[section] ?? { title: "University Placement & Capacity Intelligence", description: "" };
 
@@ -317,6 +328,50 @@ export default function Placement() {
                   });
                 })()}
               </div>
+
+              {/* Demand heatmap — fill rate intensity by category */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2"><BarChart4 className="h-4 w-4 text-primary" />Programme Demand Intensity Map</CardTitle>
+                  <CardDescription className="text-xs">Fill rate heat tiles by programme — green = high fill, red = critically under-subscribed. Sorted by demand ratio within category.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {["Health Sciences", "STEM", "Engineering", "Business", "Law", "Education", "Arts & Humanities", "Agriculture", "Applied Science"].map(cat => {
+                    const progs = (demand ?? []).filter(d => d.category === cat);
+                    if (!progs.length) return null;
+                    return (
+                      <div key={cat}>
+                        <div className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-1.5">{cat}</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {progs.sort((a, b) => b.demandRatio - a.demandRatio).map(p => {
+                            const fill = p.fillRate;
+                            const bg = fill >= 95 ? "bg-rose-600/80" : fill >= 85 ? "bg-emerald-600/80" : fill >= 70 ? "bg-amber-500/70" : fill >= 55 ? "bg-destructive/60" : "bg-destructive/90";
+                            const text = fill >= 55 ? "text-white" : "text-white";
+                            return (
+                              <div key={p.id} title={`${p.programName}\n${p.institution}\nDemand: ${p.demandRatio}× | Fill: ${fill}%`}
+                                className={`${bg} ${text} rounded px-2 py-1.5 cursor-default transition-opacity hover:opacity-80`}
+                                style={{ minWidth: "80px" }}>
+                                <div className="text-[9px] leading-tight truncate max-w-24 font-medium opacity-90">{p.programName.replace(/^(BSc|Bachelor of|BA|Diploma in) /, "")}</div>
+                                <div className="text-[10px] font-bold font-mono">{fill}%</div>
+                                <div className="text-[9px] opacity-70">{p.demandRatio}×</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div className="flex items-center gap-3 pt-1 flex-wrap">
+                    <span className="text-[10px] text-muted-foreground">Fill rate key:</span>
+                    {[["bg-rose-600/80","≥95% (Over-cap)"],["bg-emerald-600/80","85–94% (Healthy)"],["bg-amber-500/70","70–84% (Low)"],["bg-destructive/60","55–69% (At Risk)"],["bg-destructive/90","<55% (Critical)"]].map(([cls, lbl]) => (
+                      <div key={lbl} className="flex items-center gap-1">
+                        <div className={`w-3 h-3 rounded ${cls}`} />
+                        <span className="text-[10px] text-muted-foreground">{lbl}</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
 
               <Card>
                 <div className="overflow-x-auto">
@@ -625,6 +680,268 @@ export default function Placement() {
               })}
             </>
           )}
+        </TabsContent>
+
+        {/* ─── MULTI-CYCLE TRENDS ─── */}
+        <TabsContent value="trends" className="space-y-4">
+          {loadingTrends ? <Skeleton className="h-64 w-full" /> : trends && (<>
+
+            {/* Key insights */}
+            <div className="space-y-2">
+              {(trends.keyInsights ?? []).map((ins: any, i: number) => (
+                <div key={i} className={`flex items-start gap-3 p-3 rounded border text-xs ${
+                  ins.type === "positive" ? "bg-emerald-500/8 border-emerald-500/20" :
+                  ins.type === "negative" ? "bg-destructive/8 border-destructive/20" :
+                  "bg-amber-500/8 border-amber-500/20"
+                }`}>
+                  {ins.type === "positive" ? <TrendingUp className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                    : ins.type === "negative" ? <TrendingDown className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
+                    : <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />}
+                  <span className={ins.type === "positive" ? "text-emerald-300" : ins.type === "negative" ? "text-destructive/90" : "text-amber-300"}>{ins.text}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* National 4-cycle table */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><BarChart4 className="h-4 w-4 text-primary" />National Placement Metrics — 4-Cycle Comparison (2021–2024)</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">Metric</TableHead>
+                    {(trends.cycles ?? []).map((c: string) => <TableHead key={c} className="text-right">{c}</TableHead>)}
+                    <TableHead className="text-right pr-6">Δ 21→24</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {[
+                      { label: "Total Applications", key: "totalApplications", fmt: (v: number) => `${(v/1000).toFixed(0)}K`, delta: (a: any[], k: string) => `+${(((a[3][k]-a[0][k])/a[0][k])*100).toFixed(1)}%`, upGood: true },
+                      { label: "Qualified Applicants", key: "qualifiedApplicants", fmt: (v: number) => `${(v/1000).toFixed(0)}K`, delta: (a: any[], k: string) => `+${(((a[3][k]-a[0][k])/a[0][k])*100).toFixed(1)}%`, upGood: true },
+                      { label: "Offers Issued", key: "offersIssued", fmt: (v: number) => `${(v/1000).toFixed(0)}K`, delta: (a: any[], k: string) => `+${(((a[3][k]-a[0][k])/a[0][k])*100).toFixed(1)}%`, upGood: true },
+                      { label: "Enrolled Students", key: "enrollments", fmt: (v: number) => `${(v/1000).toFixed(0)}K`, delta: (a: any[], k: string) => `+${(((a[3][k]-a[0][k])/a[0][k])*100).toFixed(1)}%`, upGood: true },
+                      { label: "Conversion Rate", key: "conversionRate", fmt: (v: number) => `${v}%`, delta: (a: any[], k: string) => `+${(a[3][k]-a[0][k]).toFixed(1)}pp`, upGood: true },
+                      { label: "Avg Fill Rate", key: "avgFillRate", fmt: (v: number) => `${v}%`, delta: (a: any[], k: string) => `+${(a[3][k]-a[0][k]).toFixed(1)}pp`, upGood: true },
+                      { label: "Placement Leakage", key: "placementLeakage", fmt: (v: number) => formatNumber(v), delta: (a: any[], k: string) => `${(((a[3][k]-a[0][k])/a[0][k])*100).toFixed(1)}%`, upGood: false },
+                    ].map(row => {
+                      const nat = trends.national ?? [];
+                      return (
+                        <TableRow key={row.label}>
+                          <TableCell className="pl-6 font-medium text-xs">{row.label}</TableCell>
+                          {nat.map((c: any) => <TableCell key={c.cycle} className="text-right font-mono text-xs">{row.fmt(c[row.key])}</TableCell>)}
+                          <TableCell className={`text-right font-mono text-xs pr-6 font-bold ${row.upGood ? "text-emerald-400" : "text-emerald-400"}`}>
+                            {nat.length >= 4 ? row.delta(nat, row.key) : "—"}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Category fill rate trend */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-primary" />Fill Rate Trend by Programme Category (2021–2024)</CardTitle>
+                <CardDescription className="text-xs">Average fill rate per cycle — rising categories vs declining sectors</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {(trends.byCategory ?? []).sort((a: any, b: any) => {
+                  const aLast = a.avgFillRate[a.avgFillRate.length - 1];
+                  const bLast = b.avgFillRate[b.avgFillRate.length - 1];
+                  return bLast - aLast;
+                }).map((cat: any) => {
+                  const rates: number[] = cat.avgFillRate;
+                  const first = rates[0], last = rates[rates.length - 1];
+                  const delta = last - first;
+                  const isUp = delta >= 0;
+                  return (
+                    <div key={cat.category}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-medium">{cat.category}</span>
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${isUp ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" : "bg-destructive/15 border-destructive/30 text-destructive"}`}>{cat.demandGrowth}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs shrink-0">
+                          {isUp ? <TrendingUp className="h-3 w-3 text-emerald-400" /> : <TrendingDown className="h-3 w-3 text-destructive" />}
+                          <span className={`font-mono ${isUp ? "text-emerald-400" : "text-destructive"}`}>{isUp ? "+" : ""}{delta.toFixed(1)}pp</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {rates.map((r, i) => (
+                          <div key={i} className="flex-1">
+                            <div className="h-6 bg-muted/20 rounded flex items-end overflow-hidden">
+                              <div className={`w-full rounded ${r >= 85 ? "bg-emerald-500/70" : r >= 70 ? "bg-amber-500/70" : "bg-destructive/60"}`}
+                                style={{ height: `${r}%` }} />
+                            </div>
+                            <div className="text-[9px] font-mono text-center text-muted-foreground mt-0.5">{trends.cycles[i]}: {r}%</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            {/* Conversion & leakage trend */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-emerald-400" />Conversion Rate Trajectory</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-end gap-3 h-20">
+                    {(trends.conversionTrend ?? []).map((v: number, i: number) => (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <div className="text-[10px] font-mono text-emerald-400">{v}%</div>
+                        <div className="w-full bg-emerald-500/60 rounded-t" style={{ height: `${(v - 90) * 10}px` }} />
+                        <div className="text-[9px] text-muted-foreground">{trends.cycles[i]}</div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2"><TrendingDown className="h-4 w-4 text-emerald-400" />Placement Leakage Reduction</CardTitle>
+                  <CardDescription className="text-xs">Fewer students lost between offer and enrollment</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-end gap-3 h-20">
+                    {(trends.leakageTrend ?? []).map((v: number, i: number) => (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <div className="text-[10px] font-mono text-destructive">{formatNumber(v)}</div>
+                        <div className="w-full bg-destructive/50 rounded-t" style={{ height: `${(v / 9600) * 60}px` }} />
+                        <div className="text-[9px] text-muted-foreground">{trends.cycles[i]}</div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </>)}
+        </TabsContent>
+
+        {/* ─── COUNTY EQUITY ─── */}
+        <TabsContent value="county-equity" className="space-y-4">
+          {loadingEquity ? <Skeleton className="h-64 w-full" /> : (<>
+
+            {/* ASAL alert */}
+            <div className="border border-destructive/30 bg-destructive/8 rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <span className="font-semibold text-sm">Critical Access Gap — ASAL Counties</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Turkana, Mandera, Wajir, and Garissa counties have placement rates below 23% — versus 50.8% in Nairobi.
+                Distance, bursary gaps, and absence of regional universities compound access inequality for 1.86M learners in ASAL North East.
+              </p>
+              <div className="flex items-center gap-4 mt-2 flex-wrap">
+                {(countyEquity ?? []).filter((c: any) => c.asalFlag).map((c: any) => (
+                  <div key={c.county} className="text-xs">
+                    <span className="font-mono text-destructive">{c.county}</span>
+                    <span className="text-muted-foreground"> {c.placementRate}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Equity score bars */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><Globe className="h-4 w-4 text-primary" />Placement Equity Score by County</CardTitle>
+                <CardDescription className="text-xs">Composite score (0–100) — placement rate, bursary coverage, distance barrier, and access infrastructure</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {(countyEquity ?? []).sort((a: any, b: any) => b.equityScore - a.equityScore).map((c: any) => (
+                  <div key={c.county}>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-3 w-3 text-muted-foreground shrink-0" />
+                        <span className="text-xs font-medium">{c.county}</span>
+                        {c.asalFlag && <span className="text-[9px] font-mono bg-destructive/15 border border-destructive/30 text-destructive px-1 rounded">ASAL</span>}
+                        <span className="text-[10px] text-muted-foreground">{c.region}</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs shrink-0">
+                        <span className={`font-mono ${c.placementRate >= 45 ? "text-emerald-400" : c.placementRate >= 35 ? "text-amber-400" : "text-destructive"}`}>{c.placementRate}% placed</span>
+                        <span className={`font-bold font-mono w-8 text-right ${c.equityScore >= 70 ? "text-emerald-400" : c.equityScore >= 50 ? "text-amber-400" : "text-destructive"}`}>{c.equityScore}</span>
+                      </div>
+                    </div>
+                    <div className="h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${c.equityScore >= 70 ? "bg-emerald-500" : c.equityScore >= 50 ? "bg-amber-500" : c.equityScore >= 30 ? "bg-destructive/70" : "bg-destructive"}`}
+                        style={{ width: `${c.equityScore}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Full table */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />County Placement Equity — Detailed View</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead className="pl-6">County</TableHead>
+                    <TableHead className="text-right">Applicants</TableHead>
+                    <TableHead className="text-right">Placed</TableHead>
+                    <TableHead className="text-right">Rate</TableHead>
+                    <TableHead className="text-right">Bursary Cov.</TableHead>
+                    <TableHead className="text-right">Avg Dist.</TableHead>
+                    <TableHead className="pr-6">Key Gap</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {(countyEquity ?? []).sort((a: any, b: any) => a.placementRate - b.placementRate).map((c: any) => (
+                      <TableRow key={c.county}>
+                        <TableCell className="pl-6">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-xs">{c.county}</span>
+                            {c.asalFlag && <span className="text-[9px] font-mono bg-destructive/15 border border-destructive/30 text-destructive px-1 rounded">ASAL</span>}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">{c.region}</div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(c.totalApplicants)}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{formatNumber(c.placementsReceived)}</TableCell>
+                        <TableCell className={`text-right font-mono text-xs font-bold ${c.placementRate >= 45 ? "text-emerald-400" : c.placementRate >= 35 ? "text-amber-400" : "text-destructive"}`}>{c.placementRate}%</TableCell>
+                        <TableCell className={`text-right font-mono text-xs ${c.bursaryCoverage >= 80 ? "text-emerald-400" : c.bursaryCoverage >= 60 ? "text-amber-400" : "text-destructive"}`}>{c.bursaryCoverage}%</TableCell>
+                        <TableCell className={`text-right font-mono text-xs ${c.distanceBarrier === "critical" ? "text-destructive" : c.distanceBarrier === "high" ? "text-amber-400" : "text-muted-foreground"}`}>{c.avgDistanceKm} km</TableCell>
+                        <TableCell className="text-xs text-muted-foreground pr-6 max-w-48">{c.keyGap}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Bursary gap analysis */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-400" />Bursary Coverage Gap — ASAL vs Non-ASAL</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {(countyEquity ?? []).map((c: any) => (
+                  <div key={c.county}>
+                    <div className="flex items-center justify-between mb-0.5 text-xs">
+                      <span className={c.asalFlag ? "font-medium text-foreground" : "text-muted-foreground"}>{c.county}</span>
+                      <div className="flex items-center gap-4 shrink-0">
+                        <span className="text-muted-foreground">{formatNumber(c.bursaryEligible)} eligible</span>
+                        <span className={`font-mono ${c.bursaryCoverage >= 80 ? "text-emerald-400" : c.bursaryCoverage >= 60 ? "text-amber-400" : "text-destructive"}`}>{c.bursaryCoverage}% covered</span>
+                        <span className="text-destructive font-mono">{formatNumber(c.bursaryEligible - c.bursaryReceived)} uncovered</span>
+                      </div>
+                    </div>
+                    <div className="flex h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-500 rounded-l-full" style={{ width: `${c.bursaryCoverage}%` }} />
+                      <div className="h-full bg-destructive/50" style={{ width: `${100 - c.bursaryCoverage}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </>)}
         </TabsContent>
 
         {/* ─── SCENARIO MODELLING ─── */}
