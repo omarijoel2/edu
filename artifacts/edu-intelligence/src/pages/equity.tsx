@@ -26,13 +26,20 @@ export default function Equity() {
   const { data: regionalScores, isLoading: loadingScores } = useGetEquityRegionalScores({ query: { queryKey: getGetEquityRegionalScoresQueryKey() } });
   const { data: genderParity, isLoading: loadingParity } = useGetGenderParity({ query: { queryKey: getGetGenderParityQueryKey() } });
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":  { title: "Equity Overview",   description: "National equity score, gender parity index, and regional underservice summary." },
+    "map":       { title: "Equity Map",        description: "County-level equity score visualisation highlighting ASAL and underserved regions." },
+    "analysis":  { title: "Equity Analysis",   description: "Disaggregated analysis of resource distribution by gender, geography, and socioeconomic indicators." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Equity & Geography", description: "Resource distribution fairness, demographic parity, and ASAL underservice analysis." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 09</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Equity & Geography</h1>
-          <p className="text-muted-foreground mt-1">Resource distribution fairness, demographic parity, and ASAL underservice analysis.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">EQUITY & GEOGRAPHY · MODULE 09</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

@@ -40,13 +40,20 @@ export default function Reconciliation() {
     } finally { setUpdating(null); }
   };
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":      { title: "Reconciliation Overview",  description: "Inter-system data integrity status across NEMIS, TSC, KUCCPS, Treasury/IFMIS, and School Registry." },
+    "discrepancies": { title: "Data Discrepancies",       description: "Active cross-system mismatches requiring investigation, resolution, or escalation." },
+    "confidence":    { title: "Confidence Index",         description: "Per-system and aggregate data confidence scores tracking synchronisation quality." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Cross-System Reconciliation", description: "Inter-system data integrity and synchronisation across national education registries." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 06</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Cross-System Reconciliation</h1>
-          <p className="text-muted-foreground mt-1">Inter-system data integrity, synchronization across NEMIS, TSC, KUCCPS, Treasury/IFMIS, and School Registry.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">CROSS-SYSTEM RECONCILIATION · MODULE 06</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

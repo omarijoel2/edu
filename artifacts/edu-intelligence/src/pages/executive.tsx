@@ -39,13 +39,21 @@ export default function Executive() {
     } finally { setUpdating(null); }
   };
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":   { title: "Executive Overview",    description: "PS-level intelligence summary, active decisions, and high-confidence policy scenarios." },
+    "briefs":     { title: "Intelligence Briefs",   description: "Weekly and thematic intelligence reports prepared for the Principal Secretary's office." },
+    "scenarios":  { title: "Policy Scenarios",      description: "Modelled policy interventions with projected impact, cost, and implementation confidence ratings." },
+    "decisions":  { title: "Decision Log",          description: "Ministerial decisions and directives with implementation status and accountability tracking." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Executive Decision Support", description: "Strategic intelligence briefs, policy scenario modelling, and ministerial decision logging." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 10</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Executive Decision Support</h1>
-          <p className="text-muted-foreground mt-1">Strategic intelligence briefs, policy scenario modelling, and ministerial decision logging.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">EXECUTIVE DECISION SUPPORT · MODULE 10</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

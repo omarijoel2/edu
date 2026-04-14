@@ -368,16 +368,27 @@ export default function Attrition() {
     a.click();
   };
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":     { title: "Attrition Overview",     description: "National cohort funnel, dropout rates, and retention benchmarks across all education levels." },
+    "cohorts":      { title: "Cohort Tracker",         description: "Grade-by-grade cohort progression and survival analysis from Grade 1 through tertiary." },
+    "transitions":  { title: "Transition Rates",       description: "Primary→JSS, JSS→Secondary, and Secondary→Tertiary transition rate benchmarking." },
+    "hotspots":     { title: "Attrition Hotspots",     description: "Counties and schools with critically high dropout rates requiring urgent intervention." },
+    "warnings":     { title: "Early Warning System",   description: "Predictive risk flags for at-risk learners and schools showing early dropout signals." },
+    "gender":       { title: "Gender Analysis",        description: "Gender parity index, disaggregated retention rates, and ASAL girls cohort tracking." },
+    "school-risk":  { title: "School Risk Index",      description: "Composite risk scoring per institution based on dropout, transition, and SES indicators." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Attrition & Transition", description: "Cohort lifecycle tracking, dropout detection, and transition rate benchmarking." };
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-5">
         <div>
           <div className="text-xs text-muted-foreground mb-1 uppercase tracking-widest font-semibold flex items-center gap-2">
-            <TrendingDown className="h-3.5 w-3.5" />Module 02
+            <TrendingDown className="h-3.5 w-3.5" />Attrition & Transition · Module 02
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">Attrition & Transition</h1>
-          <p className="text-muted-foreground mt-1 text-sm max-w-xl">Cohort lifecycle tracking, dropout detection, transition rate benchmarking, and early warning interventions across all education levels.</p>
+          <h1 className="text-3xl font-bold tracking-tight">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1 text-sm max-w-xl">{currentMeta.description}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {pendingWarnings > 0 && (

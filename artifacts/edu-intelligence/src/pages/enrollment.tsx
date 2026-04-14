@@ -790,16 +790,28 @@ export default function Enrollment() {
   const activeRules = validationRules?.filter(r => r.status === "active").length ?? 0;
   const highRiskCount = anomalies?.filter(a => a.riskLevel === "high" && a.status !== "resolved").length ?? 0;
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "anomalies":    { title: "Anomaly Detection",      description: "AI-flagged enrollment spikes, Z-score outliers, and cross-system mismatches across 32,847 institutions." },
+    "duplicates":   { title: "Duplicate Records",       description: "NEMIS learner ID conflicts and cross-county enrollment duplicates pending resolution." },
+    "cross-system": { title: "Cross-System Integrity",  description: "NEMIS vs TSC vs School Registry reconciliation flags and data synchronisation status." },
+    "cohorts":      { title: "Cohort Validation",       description: "Grade-to-grade progression tracking and cohort-level integrity analysis." },
+    "trends":       { title: "Enrollment Trends",       description: "Year-on-year enrollment movement and regional growth patterns across all 47 counties." },
+    "rules":        { title: "Validation Rules",        description: "Active integrity rules applied against the national enrollment dataset." },
+    "scores":       { title: "Integrity Scores",        description: "Per-institution data quality and enrollment integrity scoring." },
+    "audit-log":    { title: "Audit Log",               description: "Full record of data changes, flags raised, and actions taken." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Enrollment Integrity", description: "Anomaly detection, duplicate resolution, cohort validation and cross-system integrity." };
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-5">
         <div>
           <div className="text-xs text-muted-foreground mb-1 uppercase tracking-widest font-semibold flex items-center gap-2">
-            <ShieldAlert className="h-3.5 w-3.5" />Module 01
+            <ShieldAlert className="h-3.5 w-3.5" />Enrollment Integrity · Module 01
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">Enrollment Integrity</h1>
-          <p className="text-muted-foreground mt-1 text-sm max-w-xl">Anomaly detection, duplicate resolution, cohort validation and cross-system integrity across the national education dataset.</p>
+          <h1 className="text-3xl font-bold tracking-tight">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1 text-sm max-w-xl">{currentMeta.description}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {stats && <div className="text-xs text-muted-foreground hidden md:block text-right">Last run<br />{new Date(stats.lastRunTimestamp!).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</div>}

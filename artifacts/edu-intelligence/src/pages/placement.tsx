@@ -26,13 +26,20 @@ export default function Placement() {
   const { data: demand, isLoading: loadingDemand } = useGetPlacementDemandCapacity({ query: { queryKey: getGetPlacementDemandCapacityQueryKey() } });
   const { data: outcomes, isLoading: loadingOutcomes } = useGetPlacementOutcomes({ query: { queryKey: getGetPlacementOutcomesQueryKey() } });
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":  { title: "Placement Overview",   description: "Higher education placement summary, conversion rates, and system-wide placement integrity." },
+    "outcomes":  { title: "Placement Outcomes",   description: "Programme-level enrollment vs offer conversion and non-reporting-to-campus tracking." },
+    "capacity":  { title: "Demand & Capacity",    description: "Institution-level programme demand relative to declared capacity for the current placement cycle." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "University Placement", description: "Higher education access, program demand alignment, and placement outcome tracking." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 07</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">University Placement</h1>
-          <p className="text-muted-foreground mt-1">Higher education access, program demand alignment, and placement outcome tracking.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">UNIVERSITY PLACEMENT · MODULE 07</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

@@ -115,13 +115,21 @@ export default function Capacity() {
     </Card>
   );
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":      { title: "Capacity Overview",       description: "Infrastructure alignment, classroom ratios, and resource distribution across 32,847 institutions." },
+    "utilization":   { title: "Utilization Analysis",    description: "Per-institution utilization rates, PTR analysis, and capacity trend tracking." },
+    "overcrowded":   { title: "Overcrowded Schools",     description: "Institutions exceeding 100% capacity with learner-over-capacity counts and risk ratings." },
+    "underutilized": { title: "Underutilized Schools",   description: "Institutions operating below 50% capacity with resource allocation inefficiency." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Capacity Utilization", description: "Infrastructure alignment, classroom ratios, and resource distribution across 32,847 institutions." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 03</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Capacity Utilization</h1>
-          <p className="text-muted-foreground mt-1">Infrastructure alignment, classroom ratios, and resource distribution across 32,847 institutions.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">CAPACITY UTILIZATION · MODULE 03</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

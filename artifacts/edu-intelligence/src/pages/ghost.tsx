@@ -52,13 +52,20 @@ export default function GhostDetection() {
     } finally { setUpdating(null); }
   };
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":  { title: "Ghost Detection Overview",  description: "Summary of flagged ghost schools, suspected learner fabrications, and financial exposure estimates." },
+    "schools":   { title: "Ghost Schools",             description: "Schools flagged as non-existent or misrepresenting enrollment for capitation purposes." },
+    "learners":  { title: "Ghost Learners",            description: "Individual learner records suspected of being fabricated or duplicated for funding gain." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Ghost Detection", description: "Identification and investigation of non-existent schools and fabricated learner records." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 04</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Ghost Detection</h1>
-          <p className="text-muted-foreground mt-1">Identification and investigation of non-existent schools and fabricated learner records.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">GHOST DETECTION · MODULE 04</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

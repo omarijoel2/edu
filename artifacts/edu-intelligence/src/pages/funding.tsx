@@ -108,13 +108,20 @@ export default function Funding() {
     </Card>
   );
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":      { title: "Funding Overview",       description: "Capitation distribution summary, variance detection, and financial leakage estimation." },
+    "discrepancies": { title: "Funding Discrepancies",  description: "Institutions with significant variance between NEMIS enrollment and capitation received." },
+    "alignment":     { title: "Alignment Map",          description: "County-level funding allocation vs learner population heatmap and equity index." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Funding Alignment", description: "Capitation distribution analysis, variance detection, and financial leakage estimation." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 05</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Funding Alignment</h1>
-          <p className="text-muted-foreground mt-1">Capitation distribution analysis, variance detection, and financial leakage estimation.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">FUNDING ALIGNMENT · MODULE 05</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

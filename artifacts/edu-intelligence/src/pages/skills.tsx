@@ -24,13 +24,20 @@ export default function Skills() {
   const { data: gaps, isLoading: loadingGaps } = useGetSkillsGapAnalysis({ query: { queryKey: getGetSkillsGapAnalysisQueryKey() } });
   const { data: alignment, isLoading: loadingAlignment } = useGetSkillsAlignmentIndex({ query: { queryKey: getGetSkillsAlignmentIndexQueryKey() } });
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":  { title: "Skills Overview",     description: "National education output vs labour market demand alignment summary across all sectors." },
+    "gap":       { title: "Gap Analysis",        description: "Discipline-level skill shortage and oversupply analysis mapped to Kenya's economic sectors." },
+    "alignment": { title: "Alignment Index",     description: "Sector-by-sector curriculum alignment scores and graduate absorption rates." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Skills & Workforce", description: "Education output vs labor market demand alignment, skills gap analysis, and sector index." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 08</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Skills & Workforce</h1>
-          <p className="text-muted-foreground mt-1">Education output vs labor market demand alignment, skills gap analysis, and sector index.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">SKILLS & WORKFORCE · MODULE 08</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 

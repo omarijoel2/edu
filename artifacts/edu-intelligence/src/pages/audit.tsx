@@ -47,13 +47,20 @@ export default function Audit() {
     } finally { setUpdating(null); }
   };
 
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    "overview":   { title: "Audit Overview",         description: "Open cases, overdue SLAs, financial exposure, and compliance monitoring across all 47 counties." },
+    "cases":      { title: "Case Management",        description: "Active, escalated, and resolved audit cases with SLA tracking and financial recovery data." },
+    "scorecard":  { title: "Compliance Scorecard",   description: "County and institution-level compliance ratings across procurement, HR, and financial controls." },
+  };
+  const currentMeta = sectionMeta[section] ?? { title: "Audit & Compliance", description: "Case management, SLA tracking, financial recovery, and compliance monitoring across all 47 counties." };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b pb-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">MODULE 11</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Audit & Compliance</h1>
-          <p className="text-muted-foreground mt-1">Case management, SLA tracking, financial recovery, and compliance monitoring across all 47 counties.</p>
+          <p className="text-xs font-mono text-muted-foreground tracking-widest mb-1">AUDIT & COMPLIANCE · MODULE 11</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{currentMeta.title}</h1>
+          <p className="text-muted-foreground mt-1">{currentMeta.description}</p>
         </div>
       </div>
 
