@@ -57,6 +57,11 @@ import {
   Settings2,
   Leaf,
   FlaskConical,
+  UserCog,
+  KeyRound,
+  UserPlus,
+  Lock,
+  LogIn,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
@@ -312,6 +317,20 @@ const modules: ModuleDef[] = [
       { id: "programs",      label: "Programs",           icon: GraduationCapIcon },
       { id: "geography",     label: "Geography",          icon: MapPinned },
       { id: "steward",       label: "Steward Workspace",  icon: Merge },
+    ],
+    defaultSection: "overview",
+  },
+  {
+    name: "User Management",
+    path: "/admin",
+    icon: UserCog,
+    group: "Infrastructure",
+    sections: [
+      { id: "overview",    label: "Overview",           icon: LayoutDashboard },
+      { id: "users",       label: "User Registry",      icon: Users },
+      { id: "roles",       label: "Roles & Permissions", icon: Lock },
+      { id: "onboarding",  label: "Bulk Onboarding",    icon: UserPlus },
+      { id: "auth-log",    label: "Auth Event Log",     icon: LogIn },
     ],
     defaultSection: "overview",
   },

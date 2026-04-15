@@ -21,6 +21,7 @@ import Executive from "@/pages/executive";
 import Audit from "@/pages/audit";
 import Integration from "@/pages/integration";
 import Mdm from "@/pages/mdm";
+import Admin from "@/pages/admin";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,6 +49,7 @@ function Router() {
       <Route path="/audit" component={Audit} />
       <Route path="/integration" component={Integration} />
       <Route path="/mdm" component={Mdm} />
+      <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>
   );

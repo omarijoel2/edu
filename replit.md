@@ -2,7 +2,7 @@
 
 ## Overview
 
-A production-grade Education Intelligence platform for Kenya's Ministry of Education covering 11 intelligence modules for enrollment integrity, anomaly detection, attrition tracking, infrastructure capacity, ghost school/learner detection, funding alignment, cross-system reconciliation, university placement, skills-workforce alignment, equity analysis, executive decision support, and audit/compliance.
+A production-grade Education Intelligence platform for Kenya's Ministry of Education covering intelligence modules for enrollment integrity, anomaly detection, attrition tracking, infrastructure capacity, ghost school/learner detection, funding alignment, cross-system reconciliation, university placement, skills-workforce alignment, equity analysis, executive decision support, audit/compliance, integration/data, MDM registry, and user identity management.
 
 ## Stack
 
@@ -45,6 +45,7 @@ A production-grade Education Intelligence platform for Kenya's Ministry of Educa
 | 09 | `/equity` | ✅ Complete | Equity & Geographic Intelligence — 6 sections: overview, geographic coverage, gender parity, resource distribution, disparity detection, intervention targeting. 6 API endpoints with 18-county ASAL-inclusive dataset. |
 | 10 | `/executive` | ✅ Complete | Executive Decision Support & Briefing — 7 sections: overview, KPI layer (M01–M09), RAG alert feed, intelligence briefs, scenario workspace, cross-module synthesis, decision log with audit trail. 5 API endpoints. |
 | 11 | `/audit` | 🔲 Stub | Audit, Compliance & Investigation |
+| —  | `/admin` | ✅ Complete | User Management & Identity — 5 sections: overview (stats, role distribution, security indicators), user registry (31 users, searchable, PATCH lifecycle), roles/permissions (7 RBAC roles, session policies, sensitive module access), bulk onboarding (county + role + batch preview → confirm), auth event log (20 events, filterable by type/county). 6 API endpoints. |
 
 ## M02 Attrition Tabs & Endpoints
 - Overview: Funnel chart (SVG trapezoid), Retention Trend, Top Hotspots

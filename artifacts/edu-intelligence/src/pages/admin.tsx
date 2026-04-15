@@ -1,0 +1,739 @@
+import * as React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Users, Lock, UserPlus, LogIn, LayoutDashboard,
+  ShieldCheck, AlertTriangle, CheckCircle2, XCircle,
+  RefreshCw, Search, ChevronDown, UserCog,
+  Activity, Building, MapPin, Clock, Eye, EyeOff,
+  Shield, KeyRound, AlertOctagon, Ban, UserX, UserCheck,
+} from "lucide-react";
+import { useSection } from "@/hooks/use-section";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+
+const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface UserRecord {
+  id: string; name: string; email: string; role: string; orgLevel: string;
+  county: string; subCounty: string | null; institution: string | null;
+  status: string; mfaEnabled: boolean; lastLogin: string; department: string;
+  failedAttempts: number; createdDate: string; createdBy: string;
+}
+interface Role {
+  id: string; label: string; level: string; description: string;
+  permissions: string[]; userCount: number; mfaRequired: boolean;
+  sessionTimeoutMin: number; sensitiveModules: string[];
+}
+interface AuthLog {
+  id: string; userId: string; userName: string; event: string;
+  ip: string | null; county: string; mfaUsed: boolean;
+  timestamp: string; sessionId: string | null; details: string;
+}
+interface Stats {
+  totalUsers: number; active: number; suspended: number; deactivated: number;
+  mfaEnabled: number; mfaPct: number; failedLogins7d: number; sessionsTodayCount: number;
+  roleBreakdown: { role: string; id: string; count: number }[];
+  orgLevelBreakdown: { level: string; count: number }[];
+  securityAlerts: { type: string; count: number; severity: string }[];
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const ROLE_LABELS: Record<string, string> = {
+  "national-admin": "National Administrator",
+  "county-officer": "County Officer",
+  "subcounty-director": "Sub-County Director",
+  "intelligence-analyst": "Intelligence Analyst",
+  "data-entry": "Data Entry Officer",
+  "principal": "School Principal",
+  "observer": "Read-Only Observer",
+};
+
+const EVENT_LABELS: Record<string, { label: string; color: string }> = {
+  login_success:      { label: "Login Success",         color: "text-green-400" },
+  login_failure:      { label: "Login Failed",          color: "text-red-400" },
+  account_locked:     { label: "Account Locked",        color: "text-red-400" },
+  mfa_success:        { label: "MFA Verified",          color: "text-green-400" },
+  mfa_bypass_attempt: { label: "MFA Bypass Attempt",   color: "text-red-400" },
+  session_expired:    { label: "Session Expired",       color: "text-slate-400" },
+  password_change:    { label: "Password Changed",      color: "text-amber-400" },
+  account_suspended:  { label: "Account Suspended",     color: "text-amber-400" },
+  account_deactivated:{ label: "Account Deactivated",  color: "text-slate-400" },
+  user_created:       { label: "User Created",          color: "text-blue-400" },
+  export:             { label: "Data Export",           color: "text-blue-400" },
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  active: "bg-green-900/40 text-green-300 border-green-700",
+  suspended: "bg-amber-900/40 text-amber-300 border-amber-700",
+  deactivated: "bg-slate-700/40 text-slate-400 border-slate-600",
+  pending: "bg-blue-900/40 text-blue-300 border-blue-700",
+};
+
+const COUNTIES = ["Nairobi","Mandera","Turkana","Wajir","Garissa","Kisumu","Nakuru",
+  "Mombasa","Kakamega","Uasin Gishu","Kericho","Bungoma","Machakos","Kiambu"];
+const ROLES_LIST = [
+  { id: "county-officer", label: "County Education Officer" },
+  { id: "subcounty-director", label: "Sub-County Director" },
+  { id: "data-entry", label: "Data Entry Officer" },
+  { id: "intelligence-analyst", label: "Intelligence Analyst" },
+  { id: "principal", label: "School Principal" },
+  { id: "observer", label: "Read-Only Observer" },
+];
+const BATCH_SIZES = [5, 10, 20, 50];
+
+function fmtDate(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleString("en-KE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+// ─── Stat cards ───────────────────────────────────────────────────────────────
+function StatCard({ icon: Icon, label, value, sub, accent = "text-amber-400" }: {
+  icon: React.ElementType; label: string; value: string | number; sub?: string; accent?: string;
+}) {
+  return (
+    <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-4 flex gap-3 items-start">
+      <div className={`mt-0.5 p-2 rounded-md bg-slate-700/60 ${accent}`}>
+        <Icon size={16} />
+      </div>
+      <div>
+        <div className={`text-xl font-bold font-mono ${accent}`}>{value}</div>
+        <div className="text-xs text-slate-400 uppercase tracking-wide mt-0.5">{label}</div>
+        {sub && <div className="text-xs text-slate-500 mt-1">{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ─── Section meta ─────────────────────────────────────────────────────────────
+const sectionMeta: Record<string, { title: string; description: string }> = {
+  overview:   { title: "User Management Overview",   description: "Identity summary — user registry health, role distribution, MFA adoption, and security alert indicators across the national hierarchy." },
+  users:      { title: "User Registry",              description: "Searchable user directory — full lifecycle management (activate, suspend, deactivate) across National, County, Sub-County, and Institution levels." },
+  roles:      { title: "Roles & Permissions",        description: "RBAC role catalogue — permission scopes, session policies, MFA requirements, and sensitive module access controls per role tier." },
+  onboarding: { title: "Bulk Onboarding",            description: "Structured bulk user creation — select county, role, and batch size; preview generated accounts before committing to the identity store." },
+  "auth-log": { title: "Auth Event Log",             description: "Chronological authentication audit trail — login successes, failures, MFA events, bypass attempts, session expirations, and admin actions." },
+};
+
+// ─── Overview ─────────────────────────────────────────────────────────────────
+function Overview({ stats }: { stats: Stats }) {
+  const alertColor = { red: "border-red-700 bg-red-900/20", amber: "border-amber-700 bg-amber-900/20", green: "border-green-700 bg-green-900/20" };
+  const alertIcon: Record<string, React.ElementType> = { red: AlertOctagon, amber: AlertTriangle, green: CheckCircle2 };
+  const alertText: Record<string, string> = { red: "text-red-400", amber: "text-amber-400", green: "text-green-400" };
+  const eventLabels: Record<string, string> = {
+    mfa_bypass_attempt: "MFA Bypass Attempts (30d)",
+    account_locked: "Accounts Locked (30d)",
+    suspended_login_attempt: "Suspended Account Login Attempts",
+  };
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <StatCard icon={Users} label="Total Users" value={stats.totalUsers} sub="All org levels" />
+        <StatCard icon={CheckCircle2} label="Active" value={stats.active} sub={`${Math.round(stats.active/stats.totalUsers*100)}% of registry`} accent="text-green-400" />
+        <StatCard icon={Shield} label="MFA Enabled" value={`${stats.mfaPct}%`} sub={`${stats.mfaEnabled} of ${stats.totalUsers} users`} accent="text-blue-400" />
+        <StatCard icon={Activity} label="Sessions Today" value={stats.sessionsTodayCount} sub={`${stats.failedLogins7d} failed (7d)`} accent="text-amber-400" />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-4">
+          <div className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Role Distribution</div>
+          <div className="space-y-2">
+            {stats.roleBreakdown.map(r => (
+              <div key={r.id} className="flex items-center gap-3">
+                <div className="text-sm text-slate-300 w-48 truncate">{r.role}</div>
+                <div className="flex-1 bg-slate-700/50 rounded-full h-2">
+                  <div className="bg-amber-500 h-2 rounded-full" style={{ width: `${Math.round(r.count / stats.totalUsers * 100)}%` }} />
+                </div>
+                <div className="text-sm font-mono text-slate-300 w-6 text-right">{r.count}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-4">
+          <div className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Org Level Breakdown</div>
+          <div className="space-y-3">
+            {stats.orgLevelBreakdown.map(o => (
+              <div key={o.level} className="flex justify-between items-center">
+                <div className="flex items-center gap-2">
+                  <Building size={13} className="text-slate-500" />
+                  <span className="text-sm text-slate-300">{o.level}</span>
+                </div>
+                <span className="font-mono text-sm text-slate-200 bg-slate-700/60 px-2 py-0.5 rounded">{o.count}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 pt-4 border-t border-slate-700 grid grid-cols-2 gap-3 text-sm">
+            <div className="flex justify-between"><span className="text-slate-400">Suspended</span><span className="text-amber-400 font-mono">{stats.suspended}</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">Deactivated</span><span className="text-slate-500 font-mono">{stats.deactivated}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-4">
+        <div className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Security Indicators</div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {stats.securityAlerts.map((a) => {
+            const sev = a.severity as keyof typeof alertColor;
+            const Icon = alertIcon[sev];
+            return (
+              <div key={a.type} className={`border rounded-lg p-3 flex items-start gap-3 ${alertColor[sev]}`}>
+                <Icon size={16} className={`mt-0.5 ${alertText[sev]}`} />
+                <div>
+                  <div className={`text-xs font-semibold uppercase tracking-wide ${alertText[sev]}`}>{eventLabels[a.type] ?? a.type}</div>
+                  <div className="text-2xl font-bold font-mono text-white mt-1">{a.count}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── User registry ────────────────────────────────────────────────────────────
+function UserRegistry() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [search, setSearch] = React.useState("");
+  const [roleFilter, setRoleFilter] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [orgFilter, setOrgFilter] = React.useState("all");
+
+  const { data: users = [], isLoading } = useQuery<UserRecord[]>({
+    queryKey: ["admin-users", search, roleFilter, statusFilter, orgFilter],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      if (search) p.set("search", search);
+      if (roleFilter !== "all") p.set("role", roleFilter);
+      if (statusFilter !== "all") p.set("status", statusFilter);
+      if (orgFilter !== "all") p.set("orgLevel", orgFilter);
+      return fetch(`${BASE}/api/admin/users?${p}`).then(r => r.json());
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      fetch(`${BASE}/api/admin/users/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }).then(r => r.json()),
+    onSuccess: (_, { status }) => {
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["admin-stats"] });
+      toast({ title: `User ${status}`, description: "Status updated successfully." });
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <div className="relative flex-1 min-w-48">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input placeholder="Search name or email…" className="pl-9 bg-slate-800 border-slate-600 text-slate-200 h-9 text-sm" value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="w-44 h-9 bg-slate-800 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="All Roles" /></SelectTrigger>
+          <SelectContent className="bg-slate-800 border-slate-600">
+            <SelectItem value="all" className="text-slate-200">All Roles</SelectItem>
+            {Object.entries(ROLE_LABELS).map(([k, v]) => <SelectItem key={k} value={k} className="text-slate-200">{v}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-36 h-9 bg-slate-800 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="All Status" /></SelectTrigger>
+          <SelectContent className="bg-slate-800 border-slate-600">
+            <SelectItem value="all" className="text-slate-200">All Status</SelectItem>
+            <SelectItem value="active" className="text-slate-200">Active</SelectItem>
+            <SelectItem value="suspended" className="text-slate-200">Suspended</SelectItem>
+            <SelectItem value="deactivated" className="text-slate-200">Deactivated</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={orgFilter} onValueChange={setOrgFilter}>
+          <SelectTrigger className="w-40 h-9 bg-slate-800 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="Org Level" /></SelectTrigger>
+          <SelectContent className="bg-slate-800 border-slate-600">
+            <SelectItem value="all" className="text-slate-200">All Levels</SelectItem>
+            {["National","County","Sub-County","Institution"].map(l => <SelectItem key={l} value={l} className="text-slate-200">{l}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isLoading ? (
+        <div className="text-slate-500 text-sm py-8 text-center">Loading registry…</div>
+      ) : (
+        <div className="rounded-lg border border-slate-700 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-800 border-b border-slate-700">
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">User</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Role</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Org Level</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">County</th>
+                <th className="text-center px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">MFA</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Last Login</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-700/50">
+              {users.map(u => (
+                <tr key={u.id} className="bg-slate-900/40 hover:bg-slate-800/50 transition-colors">
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-slate-200 text-sm">{u.name}</div>
+                    <div className="text-xs text-slate-500 truncate max-w-52">{u.email}</div>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-300">{ROLE_LABELS[u.role] ?? u.role}</td>
+                  <td className="px-4 py-3 text-xs text-slate-400">{u.orgLevel}</td>
+                  <td className="px-4 py-3 text-xs text-slate-400">{u.county}</td>
+                  <td className="px-4 py-3 text-center">
+                    {u.mfaEnabled
+                      ? <ShieldCheck size={14} className="text-green-400 mx-auto" />
+                      : <EyeOff size={14} className="text-slate-600 mx-auto" />}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">{fmtDate(u.lastLogin)}</td>
+                  <td className="px-4 py-3">
+                    <span className={`text-xs px-2 py-0.5 rounded border font-medium ${STATUS_BADGE[u.status] ?? STATUS_BADGE.active}`}>
+                      {u.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex gap-1">
+                      {u.status !== "active" && (
+                        <button onClick={() => statusMutation.mutate({ id: u.id, status: "active" })}
+                          className="text-xs px-2 py-1 rounded bg-green-900/40 border border-green-700 text-green-300 hover:bg-green-800/50 transition-colors" title="Activate">
+                          <UserCheck size={12} />
+                        </button>
+                      )}
+                      {u.status === "active" && (
+                        <button onClick={() => statusMutation.mutate({ id: u.id, status: "suspended" })}
+                          className="text-xs px-2 py-1 rounded bg-amber-900/40 border border-amber-700 text-amber-300 hover:bg-amber-800/50 transition-colors" title="Suspend">
+                          <Ban size={12} />
+                        </button>
+                      )}
+                      {u.status !== "deactivated" && (
+                        <button onClick={() => statusMutation.mutate({ id: u.id, status: "deactivated" })}
+                          className="text-xs px-2 py-1 rounded bg-slate-700/60 border border-slate-600 text-slate-400 hover:bg-slate-700 transition-colors" title="Deactivate">
+                          <UserX size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {users.length === 0 && (
+                <tr><td colSpan={8} className="text-center text-slate-500 py-8 text-sm">No users match the selected filters.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Roles & Permissions ──────────────────────────────────────────────────────
+function RolesPanel() {
+  const { data: roles = [] } = useQuery<Role[]>({
+    queryKey: ["admin-roles"],
+    queryFn: () => fetch(`${BASE}/api/admin/roles`).then(r => r.json()),
+  });
+  const [selected, setSelected] = React.useState<string | null>(null);
+  const detail = roles.find(r => r.id === selected);
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="md:col-span-1 space-y-2">
+        {roles.map(r => (
+          <button key={r.id} onClick={() => setSelected(r.id === selected ? null : r.id)}
+            className={`w-full text-left p-3 rounded-lg border transition-all ${selected === r.id ? "border-amber-600 bg-amber-900/20" : "border-slate-700 bg-slate-800/50 hover:border-slate-500"}`}>
+            <div className="flex justify-between items-start">
+              <div className="font-semibold text-sm text-slate-200">{r.label}</div>
+              <span className="text-xs font-mono bg-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded">{r.userCount}</span>
+            </div>
+            <div className="text-xs text-slate-500 mt-1">{r.level}</div>
+            {r.mfaRequired && <div className="flex items-center gap-1 mt-1.5"><Shield size={10} className="text-green-400" /><span className="text-xs text-green-400">MFA required</span></div>}
+          </button>
+        ))}
+      </div>
+
+      <div className="md:col-span-2">
+        {detail ? (
+          <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-5 space-y-4">
+            <div>
+              <div className="text-lg font-bold text-slate-200">{detail.label}</div>
+              <div className="text-xs text-slate-400 mt-1">{detail.description}</div>
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-sm">
+              <div className="bg-slate-700/40 rounded p-3">
+                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">Users</div>
+                <div className="text-xl font-bold font-mono text-amber-400">{detail.userCount}</div>
+              </div>
+              <div className="bg-slate-700/40 rounded p-3">
+                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">Session Timeout</div>
+                <div className="text-xl font-bold font-mono text-blue-400">{detail.sessionTimeoutMin}m</div>
+              </div>
+              <div className="bg-slate-700/40 rounded p-3">
+                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">MFA</div>
+                <div className={`text-sm font-bold mt-1 ${detail.mfaRequired ? "text-green-400" : "text-slate-500"}`}>
+                  {detail.mfaRequired ? "Required" : "Optional"}
+                </div>
+              </div>
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Permission Scopes</div>
+              <div className="flex flex-wrap gap-1.5">
+                {detail.permissions.map(p => (
+                  <span key={p} className="text-xs px-2 py-0.5 bg-slate-700/60 text-slate-300 border border-slate-600 rounded font-mono">{p}</span>
+                ))}
+              </div>
+            </div>
+            {detail.sensitiveModules.length > 0 && (
+              <div>
+                <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1"><AlertTriangle size={11} />Sensitive Module Access</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {detail.sensitiveModules.map(m => (
+                    <span key={m} className="text-xs px-2 py-0.5 bg-amber-900/30 text-amber-300 border border-amber-700 rounded">{m}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {detail.sensitiveModules.length === 0 && (
+              <div className="text-xs text-slate-500 flex items-center gap-1"><CheckCircle2 size={11} className="text-green-500" />No sensitive module access granted</div>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center justify-center h-full min-h-48 bg-slate-800/30 border border-slate-700 rounded-lg">
+            <div className="text-center text-slate-500 text-sm">
+              <Lock size={24} className="mx-auto mb-2 opacity-40" />
+              Select a role to view permission details
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Bulk Onboarding ──────────────────────────────────────────────────────────
+function BulkOnboarding() {
+  const { toast } = useToast();
+  const [county, setCounty] = React.useState("");
+  const [role, setRole] = React.useState("");
+  const [batchSize, setBatchSize] = React.useState<number>(10);
+  const [preview, setPreview] = React.useState<any[] | null>(null);
+  const [step, setStep] = React.useState<"config" | "preview" | "done">("config");
+  const [loading, setLoading] = React.useState(false);
+
+  const ready = !!county && !!role;
+
+  async function handlePreview() {
+    if (!ready) return;
+    setLoading(true);
+    const res = await fetch(`${BASE}/api/admin/onboarding/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ county, role, batchSize }),
+    });
+    const data = await res.json();
+    setPreview(data.preview);
+    setStep("preview");
+    setLoading(false);
+  }
+
+  async function handleConfirm() {
+    setLoading(true);
+    const res = await fetch(`${BASE}/api/admin/onboarding/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ county, role, batchSize }),
+    });
+    const data = await res.json();
+    setStep("done");
+    setLoading(false);
+    toast({ title: "Onboarding queued", description: data.message });
+  }
+
+  if (step === "done") {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 gap-4">
+        <CheckCircle2 size={48} className="text-green-400" />
+        <div className="text-xl font-bold text-slate-200">Onboarding Job Queued</div>
+        <div className="text-slate-400 text-sm text-center max-w-md">
+          {batchSize} user accounts will be provisioned for <strong className="text-slate-200">{county}</strong> with role <strong className="text-slate-200">{ROLES_LIST.find(r => r.id === role)?.label}</strong>. Welcome emails and temporary passwords will be issued by the identity service.
+        </div>
+        <Button variant="outline" className="border-slate-600 text-slate-300 hover:bg-slate-700 mt-4"
+          onClick={() => { setStep("config"); setPreview(null); setCounty(""); setRole(""); setBatchSize(10); }}>
+          Onboard Another Batch
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+      <div className="md:col-span-2 space-y-4">
+        <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-5 space-y-4">
+          <div className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Configuration</div>
+
+          <div>
+            <label className="text-xs text-slate-400 uppercase tracking-wide block mb-1.5">Target County</label>
+            <Select value={county} onValueChange={setCounty}>
+              <SelectTrigger className="bg-slate-700/50 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="Select county…" /></SelectTrigger>
+              <SelectContent className="bg-slate-800 border-slate-600">
+                {COUNTIES.map(c => <SelectItem key={c} value={c} className="text-slate-200">{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <label className="text-xs text-slate-400 uppercase tracking-wide block mb-1.5">Role</label>
+            <Select value={role} onValueChange={setRole}>
+              <SelectTrigger className="bg-slate-700/50 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="Select role…" /></SelectTrigger>
+              <SelectContent className="bg-slate-800 border-slate-600">
+                {ROLES_LIST.map(r => <SelectItem key={r.id} value={r.id} className="text-slate-200">{r.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <label className="text-xs text-slate-400 uppercase tracking-wide block mb-1.5">Batch Size</label>
+            <div className="grid grid-cols-4 gap-2">
+              {BATCH_SIZES.map(s => (
+                <button key={s} onClick={() => setBatchSize(s)}
+                  className={`py-2 text-sm font-mono rounded border transition-all ${batchSize === s ? "bg-amber-600 border-amber-500 text-white" : "bg-slate-700/50 border-slate-600 text-slate-300 hover:border-slate-400"}`}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-2">
+            {step === "config" && (
+              <Button disabled={!ready || loading} onClick={handlePreview}
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white text-sm disabled:opacity-40">
+                {loading ? "Generating preview…" : "Preview Accounts"}
+              </Button>
+            )}
+            {step === "preview" && (
+              <div className="space-y-2">
+                <Button disabled={loading} onClick={handleConfirm}
+                  className="w-full bg-green-700 hover:bg-green-600 text-white text-sm">
+                  {loading ? "Queuing…" : `Confirm — Create ${batchSize} Users`}
+                </Button>
+                <Button variant="outline" onClick={() => setStep("config")}
+                  className="w-full border-slate-600 text-slate-300 hover:bg-slate-700 text-sm">
+                  Back to Configuration
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="md:col-span-3">
+        {preview && step === "preview" ? (
+          <div className="bg-slate-800/60 border border-slate-700 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-700 flex justify-between items-center">
+              <div className="text-sm font-semibold text-slate-200">Account Preview — {preview.length} of {batchSize}</div>
+              <span className="text-xs text-slate-400 bg-amber-900/30 border border-amber-700 px-2 py-0.5 rounded text-amber-300">pending creation</span>
+            </div>
+            <div className="max-h-96 overflow-y-auto divide-y divide-slate-700/50">
+              {preview.map((u, i) => (
+                <div key={i} className="px-4 py-3 flex justify-between items-start">
+                  <div>
+                    <div className="text-sm text-slate-200">{u.name}</div>
+                    <div className="text-xs text-slate-500 font-mono">{u.email}</div>
+                  </div>
+                  <span className={`text-xs px-2 py-0.5 rounded border ${STATUS_BADGE.pending}`}>pending</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center h-full min-h-64 bg-slate-800/30 border border-slate-700 rounded-lg border-dashed">
+            <div className="text-center text-slate-500 text-sm">
+              <UserPlus size={24} className="mx-auto mb-2 opacity-40" />
+              Configure and preview batch accounts here
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Auth Event Log ───────────────────────────────────────────────────────────
+function AuthLog() {
+  const [eventFilter, setEventFilter] = React.useState("all");
+  const [countyFilter, setCountyFilter] = React.useState("all");
+
+  const { data: logs = [], isLoading } = useQuery<AuthLog[]>({
+    queryKey: ["admin-auth-logs", eventFilter, countyFilter],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      if (eventFilter !== "all") p.set("event", eventFilter);
+      if (countyFilter !== "all") p.set("county", countyFilter);
+      return fetch(`${BASE}/api/admin/auth-logs?${p}`).then(r => r.json());
+    },
+  });
+
+  const eventTypes = Object.entries(EVENT_LABELS);
+  const allCounties = ["National", ...COUNTIES];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Select value={eventFilter} onValueChange={setEventFilter}>
+          <SelectTrigger className="w-52 h-9 bg-slate-800 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="All Events" /></SelectTrigger>
+          <SelectContent className="bg-slate-800 border-slate-600 max-h-72">
+            <SelectItem value="all" className="text-slate-200">All Events</SelectItem>
+            {eventTypes.map(([k, v]) => <SelectItem key={k} value={k} className="text-slate-200">{v.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={countyFilter} onValueChange={setCountyFilter}>
+          <SelectTrigger className="w-40 h-9 bg-slate-800 border-slate-600 text-slate-200 text-sm"><SelectValue placeholder="All Counties" /></SelectTrigger>
+          <SelectContent className="bg-slate-800 border-slate-600 max-h-72">
+            <SelectItem value="all" className="text-slate-200">All Counties</SelectItem>
+            {allCounties.map(c => <SelectItem key={c} value={c} className="text-slate-200">{c}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isLoading ? (
+        <div className="text-slate-500 text-sm py-8 text-center">Loading auth logs…</div>
+      ) : (
+        <div className="rounded-lg border border-slate-700 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-800 border-b border-slate-700">
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Timestamp</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">User</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Event</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">County</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">IP Address</th>
+                <th className="text-center px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">MFA</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-700/50">
+              {logs.map(l => {
+                const ev = EVENT_LABELS[l.event] ?? { label: l.event, color: "text-slate-400" };
+                const isRisk = ["login_failure","account_locked","mfa_bypass_attempt","account_suspended"].includes(l.event);
+                return (
+                  <tr key={l.id} className={`hover:bg-slate-800/50 transition-colors ${isRisk ? "bg-red-950/20" : "bg-slate-900/40"}`}>
+                    <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap font-mono">{fmtDate(l.timestamp)}</td>
+                    <td className="px-4 py-3">
+                      <div className="text-sm text-slate-200">{l.userName}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs font-semibold ${ev.color}`}>{ev.label}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-400">{l.county}</td>
+                    <td className="px-4 py-3 text-xs text-slate-500 font-mono">{l.ip ?? "—"}</td>
+                    <td className="px-4 py-3 text-center">
+                      {l.mfaUsed
+                        ? <ShieldCheck size={13} className="text-green-400 mx-auto" />
+                        : <span className="text-slate-600 text-xs">—</span>}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-500 max-w-72 truncate" title={l.details}>{l.details}</td>
+                  </tr>
+                );
+              })}
+              {logs.length === 0 && (
+                <tr><td colSpan={7} className="text-center text-slate-500 py-8 text-sm">No events match the selected filters.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main page ────────────────────────────────────────────────────────────────
+export default function Admin() {
+  const [section] = useSection("overview");
+
+  const { data: stats } = useQuery<Stats>({
+    queryKey: ["admin-stats"],
+    queryFn: () => fetch(`${BASE}/api/admin/stats`).then(r => r.json()),
+  });
+
+  const meta = sectionMeta[section] ?? sectionMeta.overview;
+
+  const tabs = [
+    { id: "overview",   label: "Overview",            icon: LayoutDashboard },
+    { id: "users",      label: "User Registry",        icon: Users },
+    { id: "roles",      label: "Roles & Permissions",  icon: Lock },
+    { id: "onboarding", label: "Bulk Onboarding",      icon: UserPlus },
+    { id: "auth-log",   label: "Auth Event Log",       icon: LogIn },
+  ];
+
+  return (
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <UserCog size={18} className="text-amber-400" />
+            <span className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Admin — User Management</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-100">{meta.title}</h1>
+          <p className="text-sm text-slate-400 mt-1 max-w-3xl">{meta.description}</p>
+        </div>
+      </div>
+
+      {/* Stat cards — overview only */}
+      {section === "overview" && stats && (
+        <Overview stats={stats} />
+      )}
+
+      {/* Tabs nav */}
+      {section !== "overview" && (
+        <>
+          <Tabs value={section}>
+            <TabsList className="bg-slate-800/60 border border-slate-700 h-auto p-1 flex flex-wrap gap-1">
+              {tabs.map(t => (
+                <TabsTrigger key={t.id} value={t.id} asChild>
+                  <a href={`?section=${t.id}`}
+                    className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded transition-colors ${section === t.id ? "bg-amber-600 text-white" : "text-slate-400 hover:text-slate-200"}`}>
+                    <t.icon size={13} />
+                    {t.label}
+                  </a>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          <div className="mt-4">
+            {section === "users"      && <UserRegistry />}
+            {section === "roles"      && <RolesPanel />}
+            {section === "onboarding" && <BulkOnboarding />}
+            {section === "auth-log"   && <AuthLog />}
+          </div>
+        </>
+      )}
+
+      {/* Overview quick-nav cards at bottom */}
+      {section === "overview" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
+          {tabs.slice(1).map(t => (
+            <a key={t.id} href={`?section=${t.id}`}
+              className="bg-slate-800/60 border border-slate-700 hover:border-amber-600/60 rounded-lg p-4 flex items-center gap-3 transition-colors group cursor-pointer">
+              <div className="p-2 bg-slate-700/60 rounded-md group-hover:bg-amber-900/40 transition-colors">
+                <t.icon size={16} className="text-amber-400" />
+              </div>
+              <span className="text-sm font-medium text-slate-300 group-hover:text-slate-100">{t.label}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
