@@ -94,6 +94,147 @@ const ROLES = [
   },
 ];
 
+// ─── Permission Matrix ────────────────────────────────────────────────────────
+// Each module row × role column — actions: view | edit | approve | export
+type ActionSet = { view: boolean; edit: boolean; approve: boolean; export: boolean };
+type MatrixRow = { module: string; code: string; permissions: Record<string, ActionSet> };
+
+const PERMISSION_MATRIX: MatrixRow[] = [
+  { module: "Enrollment Intelligence",     code: "M01", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: true,  approve: false, export: true  },
+    "subcounty-director":   { view: true,  edit: true,  approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: true,  edit: true,  approve: false, export: false },
+    "principal":            { view: true,  edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Attrition & Transition",      code: "M02", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: true  },
+    "subcounty-director":   { view: true,  edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: true,  edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Capacity Utilisation",        code: "M03", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: true,  approve: false, export: true  },
+    "subcounty-director":   { view: true,  edit: true,  approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: true,  edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Ghost Detection",             code: "M04", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: false },
+    "subcounty-director":   { view: false, edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: false, edit: false, approve: false, export: false },
+  }},
+  { module: "Funding Alignment",           code: "M05", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: false },
+    "subcounty-director":   { view: false, edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Cross-System Reconciliation", code: "M06", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: false },
+    "subcounty-director":   { view: false, edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: false, edit: false, approve: false, export: false },
+  }},
+  { module: "University Placement",        code: "M07", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: true  },
+    "subcounty-director":   { view: true,  edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Skills Demand & Workforce",   code: "M08", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: false },
+    "subcounty-director":   { view: false, edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Equity & Geographic",         code: "M09", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: true  },
+    "subcounty-director":   { view: true,  edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: false, approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: true,  edit: false, approve: false, export: false },
+  }},
+  { module: "Executive Decision Support",  code: "M10", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: false, edit: false, approve: false, export: false },
+    "subcounty-director":   { view: false, edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: true,  edit: true,  approve: false, export: true  },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: false, edit: false, approve: false, export: false },
+  }},
+  { module: "User Management",             code: "ADM", permissions: {
+    "national-admin":       { view: true,  edit: true,  approve: true,  export: true  },
+    "county-officer":       { view: true,  edit: false, approve: false, export: false },
+    "subcounty-director":   { view: false, edit: false, approve: false, export: false },
+    "intelligence-analyst": { view: false, edit: false, approve: false, export: false },
+    "data-entry":           { view: false, edit: false, approve: false, export: false },
+    "principal":            { view: false, edit: false, approve: false, export: false },
+    "observer":             { view: false, edit: false, approve: false, export: false },
+  }},
+];
+
+// ─── Data Policies ────────────────────────────────────────────────────────────
+const DATA_POLICIES = [
+  { roleId: "national-admin",       label: "National Administrator",         jurisdiction: "National — All 47 Counties",  piiAccess: "Full PII",          rowLevel: "All records",       columnMasking: "None — full visibility",           exportFormat: "CSV / Excel / PDF" },
+  { roleId: "county-officer",       label: "County Education Officer",       jurisdiction: "Own County only",             piiAccess: "Full PII (county)", rowLevel: "Own county records", columnMasking: "National ID last-4 masked",        exportFormat: "CSV / PDF (county)" },
+  { roleId: "subcounty-director",   label: "Sub-County Director",            jurisdiction: "Own Sub-County only",         piiAccess: "Name only",         rowLevel: "Own sub-county",    columnMasking: "NID, DOB, contact masked",         exportFormat: "PDF only" },
+  { roleId: "intelligence-analyst", label: "Intelligence Analyst",           jurisdiction: "National — read-only",        piiAccess: "Aggregated PII",    rowLevel: "All records",       columnMasking: "Individual NID masked",           exportFormat: "CSV / Excel / PDF" },
+  { roleId: "data-entry",           label: "Data Entry Officer",             jurisdiction: "Own institution or sub-cty",  piiAccess: "No PII",            rowLevel: "Assigned records",  columnMasking: "NID, contact, DOB all masked",    exportFormat: "None" },
+  { roleId: "principal",            label: "School Principal / Head Teacher",jurisdiction: "Own institution only",         piiAccess: "Own students",      rowLevel: "Own school",        columnMasking: "Contact, NID masked",             exportFormat: "None" },
+  { roleId: "observer",             label: "Read-Only Observer",             jurisdiction: "National — aggregate only",   piiAccess: "None — aggregate",  rowLevel: "Summary rows only", columnMasking: "All PII columns hidden",           exportFormat: "PDF only" },
+];
+
+// ─── Policy Enforcement Rules ─────────────────────────────────────────────────
+const POLICY_RULES = [
+  { id: "pol-01", rule: "Mandatory MFA for national-level accounts",        appliesTo: ["national-admin", "intelligence-analyst"], enforcement: "Hard block",   status: "active",   lastReviewed: "2024-01-15" },
+  { id: "pol-02", rule: "County officer access locked to own county data",  appliesTo: ["county-officer"],                          enforcement: "Row filter",  status: "active",   lastReviewed: "2024-01-15" },
+  { id: "pol-03", rule: "Ghost detection module restricted to admin/analyst",appliesTo: ["national-admin", "intelligence-analyst"], enforcement: "Route guard", status: "active",   lastReviewed: "2024-01-15" },
+  { id: "pol-04", rule: "Funding data blocked for non-national roles",       appliesTo: ["subcounty-director", "data-entry", "principal"], enforcement: "Column mask", status: "active", lastReviewed: "2024-01-15" },
+  { id: "pol-05", rule: "Session timeout ≤45 min for sensitive analysts",    appliesTo: ["intelligence-analyst"],                   enforcement: "Session mgmt",status: "active",   lastReviewed: "2024-01-10" },
+  { id: "pol-06", rule: "Export audit trail required for all exports",       appliesTo: ["national-admin", "county-officer", "intelligence-analyst"], enforcement: "Audit log", status: "active", lastReviewed: "2024-01-15" },
+  { id: "pol-07", rule: "Segregation: data-entry cannot approve own records",appliesTo: ["data-entry"],                             enforcement: "Workflow rule",status: "active",  lastReviewed: "2024-01-15" },
+  { id: "pol-08", rule: "Observer accounts expire after 12 months",          appliesTo: ["observer"],                               enforcement: "Account TTL", status: "review",   lastReviewed: "2023-11-01" },
+];
+
+// ─── Access Reviews ───────────────────────────────────────────────────────────
+const accessReviewStore: Record<string, string> = {};
+const ACCESS_REVIEWS = [
+  { id: "ar-001", userId: "u-004", userName: "Hassan Ali Mohamed",    role: "county-officer",       county: "Mandera",  lastReview: "2023-07-15", daysSinceReview: 198, riskFlag: "MFA disabled + 2 failed logins", recommendation: "Enforce MFA",    status: "pending" },
+  { id: "ar-002", userId: "u-008", userName: "Ibrahim Warsame",       role: "county-officer",       county: "Wajir",    lastReview: "2023-08-01", daysSinceReview: 181, riskFlag: "MFA disabled — ASAL high-risk county", recommendation: "Enforce MFA", status: "pending" },
+  { id: "ar-003", userId: "u-014", userName: "Halima Ismail Ahmed",   role: "subcounty-director",   county: "Mandera",  lastReview: "2023-06-01", daysSinceReview: 242, riskFlag: "Suspended — 8 failed attempts", recommendation: "Deactivate",     status: "pending" },
+  { id: "ar-004", userId: "u-017", userName: "George Mboya Akinyi",   role: "intelligence-analyst", county: "National", lastReview: "2023-09-15", daysSinceReview: 136, riskFlag: "MFA disabled — analyst with export rights", recommendation: "Enforce MFA", status: "pending" },
+  { id: "ar-005", userId: "u-025", userName: "Emmanuel Ochieng Owuor",role: "data-entry",           county: "Kisumu",   lastReview: "2023-06-15", daysSinceReview: 228, riskFlag: "Suspended — 6 failed logins", recommendation: "Deactivate",         status: "pending" },
+  { id: "ar-006", userId: "u-031", userName: "Daniel Kipng'eno Rotich",role: "observer",            county: "National", lastReview: "2023-11-01", daysSinceReview: 89,  riskFlag: "MFA disabled — external Treasury access", recommendation: "Enable MFA", status: "pending" },
+];
+
 // ─── Auth Logs ────────────────────────────────────────────────────────────────
 const AUTH_LOGS = [
   { id: "al-001", userId: "u-003", userName: "Grace Wanjiku Mwangi", event: "login_success", ip: "41.90.64.22", county: "Nairobi", mfaUsed: true, timestamp: "2024-01-29T09:02:18Z", sessionId: "sess-a1b2", details: "Standard login with MFA OTP verification" },
@@ -167,8 +308,45 @@ router.patch("/users/:id/status", (req, res) => {
   res.json({ ...(user ?? { id }), status });
 });
 
+// ─── Custom roles store ────────────────────────────────────────────────────────
+const customRoles: any[] = [];
+
 // ─── Roles ────────────────────────────────────────────────────────────────────
-router.get("/roles", (_req, res) => res.json(ROLES));
+router.get("/roles", (_req, res) => res.json([...ROLES, ...customRoles]));
+
+router.post("/roles", (req, res) => {
+  const { label, level, description, mfaRequired, sessionTimeoutMin } = req.body as any;
+  const id = `custom-${Date.now()}`;
+  const newRole = { id, label, level: level ?? "Custom", description, permissions: [], userCount: 0, mfaRequired: !!mfaRequired, sessionTimeoutMin: sessionTimeoutMin ?? 60, sensitiveModules: [], isCustom: true };
+  customRoles.push(newRole);
+  res.status(201).json(newRole);
+});
+
+// ─── Permission Matrix ────────────────────────────────────────────────────────
+router.get("/permission-matrix", (_req, res) => res.json(PERMISSION_MATRIX));
+
+// ─── Data Policies ────────────────────────────────────────────────────────────
+router.get("/data-policies", (_req, res) => res.json(DATA_POLICIES));
+
+// ─── Policy Rules ─────────────────────────────────────────────────────────────
+router.get("/policy-rules", (_req, res) => res.json(POLICY_RULES));
+
+// ─── Access Reviews ───────────────────────────────────────────────────────────
+router.get("/access-reviews", (_req, res) => {
+  const reviews = ACCESS_REVIEWS.map(r => ({
+    ...r,
+    status: accessReviewStore[r.id] ?? r.status,
+  }));
+  res.json(reviews);
+});
+
+router.patch("/access-reviews/:id", (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body as { status: string };
+  accessReviewStore[id] = status;
+  const review = ACCESS_REVIEWS.find(r => r.id === id);
+  res.json({ ...(review ?? { id }), status });
+});
 
 // ─── Auth logs ────────────────────────────────────────────────────────────────
 router.get("/auth-logs", (req, res) => {

@@ -6,7 +6,10 @@ import {
   RefreshCw, Search, ChevronDown, UserCog,
   Activity, Building, MapPin, Clock, Eye, EyeOff,
   Shield, KeyRound, AlertOctagon, Ban, UserX, UserCheck,
+  Plus, Check, X, ClipboardCheck, Grid3X3, Database,
+  Table2, Filter, CircleDot, MinusCircle, Settings2,
 } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
 import { useSection } from "@/hooks/use-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,7 +118,7 @@ function StatCard({ icon: Icon, label, value, sub, accent = "text-amber-400" }: 
 const sectionMeta: Record<string, { title: string; description: string }> = {
   overview:   { title: "User Management Overview",   description: "Identity summary — user registry health, role distribution, MFA adoption, and security alert indicators across the national hierarchy." },
   users:      { title: "User Registry",              description: "Searchable user directory — full lifecycle management (activate, suspend, deactivate) across National, County, Sub-County, and Institution levels." },
-  roles:      { title: "Roles & Permissions",        description: "RBAC role catalogue — permission scopes, session policies, MFA requirements, and sensitive module access controls per role tier." },
+  roles:      { title: "Roles & Permissions",        description: "Granular access control — role catalogue, feature-level permission matrix (V/E/A/X per module), data policy (jurisdiction/PII/row filters), enforcement rules, custom role builder, and periodic access review workflow." },
   onboarding: { title: "Bulk Onboarding",            description: "Structured bulk user creation — select county, role, and batch size; preview generated accounts before committing to the identity store." },
   "auth-log": { title: "Auth Event Log",             description: "Chronological authentication audit trail — login successes, failures, MFA events, bypass attempts, session expirations, and admin actions." },
 };
@@ -337,85 +340,473 @@ function UserRegistry() {
   );
 }
 
-// ─── Roles & Permissions ──────────────────────────────────────────────────────
+// ─── Roles & Permissions (v2) ─────────────────────────────────────────────────
+const ROLE_IDS = ["national-admin", "county-officer", "subcounty-director", "intelligence-analyst", "data-entry", "principal", "observer"];
+const ROLE_SHORT: Record<string, string> = {
+  "national-admin": "Nat Admin", "county-officer": "County Off.", "subcounty-director": "Sub-Cty Dir.",
+  "intelligence-analyst": "Analyst", "data-entry": "Data Entry", "principal": "Principal", "observer": "Observer",
+};
+const ACTION_META = [
+  { key: "view",    label: "V", title: "View",    color: "bg-blue-900/60 text-blue-300 border-blue-700" },
+  { key: "edit",    label: "E", title: "Edit",    color: "bg-amber-900/60 text-amber-300 border-amber-700" },
+  { key: "approve", label: "A", title: "Approve", color: "bg-green-900/60 text-green-300 border-green-700" },
+  { key: "export",  label: "X", title: "Export",  color: "bg-purple-900/60 text-purple-300 border-purple-700" },
+];
+
+function ActionCell({ actions }: { actions: Record<string, boolean> }) {
+  return (
+    <div className="flex gap-0.5 justify-center">
+      {ACTION_META.map(a => (
+        actions[a.key]
+          ? <span key={a.key} title={a.title} className={`text-[9px] font-bold px-1 py-0.5 rounded border ${a.color}`}>{a.label}</span>
+          : <span key={a.key} className="text-[9px] px-1 py-0.5 text-slate-700">–</span>
+      ))}
+    </div>
+  );
+}
+
 function RolesPanel() {
-  const { data: roles = [] } = useQuery<Role[]>({
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  // Inner tab state
+  const [tab, setTab] = React.useState<"roles" | "matrix" | "data-policy" | "access-reviews" | "policy-rules">("roles");
+
+  // Roles data
+  const { data: roles = [], refetch: refetchRoles } = useQuery<Role[]>({
     queryKey: ["admin-roles"],
     queryFn: () => fetch(`${BASE}/api/admin/roles`).then(r => r.json()),
   });
-  const [selected, setSelected] = React.useState<string | null>(null);
-  const detail = roles.find(r => r.id === selected);
+  const [selectedRole, setSelectedRole] = React.useState<string | null>(null);
+  const roleDetail = roles.find(r => r.id === selectedRole);
+
+  // Permission Matrix
+  const { data: matrix = [] } = useQuery<any[]>({
+    queryKey: ["admin-permission-matrix"],
+    queryFn: () => fetch(`${BASE}/api/admin/permission-matrix`).then(r => r.json()),
+    enabled: tab === "matrix",
+  });
+
+  // Data Policies
+  const { data: policies = [] } = useQuery<any[]>({
+    queryKey: ["admin-data-policies"],
+    queryFn: () => fetch(`${BASE}/api/admin/data-policies`).then(r => r.json()),
+    enabled: tab === "data-policy",
+  });
+
+  // Policy Rules
+  const { data: policyRules = [] } = useQuery<any[]>({
+    queryKey: ["admin-policy-rules"],
+    queryFn: () => fetch(`${BASE}/api/admin/policy-rules`).then(r => r.json()),
+    enabled: tab === "policy-rules",
+  });
+
+  // Access Reviews
+  const { data: accessReviews = [], refetch: refetchReviews } = useQuery<any[]>({
+    queryKey: ["admin-access-reviews"],
+    queryFn: () => fetch(`${BASE}/api/admin/access-reviews`).then(r => r.json()),
+    enabled: tab === "access-reviews",
+  });
+  const reviewMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      fetch(`${BASE}/api/admin/access-reviews/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }).then(r => r.json()),
+    onSuccess: (_, { status }) => {
+      qc.invalidateQueries({ queryKey: ["admin-access-reviews"] });
+      toast({ title: `Review ${status}`, description: "Access review decision recorded." });
+    },
+  });
+
+  // Custom role form
+  const [showCreateRole, setShowCreateRole] = React.useState(false);
+  const [newRoleLabel, setNewRoleLabel] = React.useState("");
+  const [newRoleLevel, setNewRoleLevel] = React.useState("County");
+  const [newRoleDesc, setNewRoleDesc] = React.useState("");
+  const [newRoleMfa, setNewRoleMfa] = React.useState(false);
+  const [newRoleTimeout, setNewRoleTimeout] = React.useState(60);
+  const createRoleMutation = useMutation({
+    mutationFn: (body: object) =>
+      fetch(`${BASE}/api/admin/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(r => r.json()),
+    onSuccess: (role) => {
+      qc.invalidateQueries({ queryKey: ["admin-roles"] });
+      setShowCreateRole(false);
+      setNewRoleLabel(""); setNewRoleDesc("");
+      toast({ title: "Role created", description: `"${role.label}" added as custom role.` });
+    },
+  });
+
+  // Inner tab definitions
+  const innerTabs = [
+    { id: "roles",           label: "Roles",            icon: Lock },
+    { id: "matrix",          label: "Permission Matrix", icon: Grid3X3 },
+    { id: "data-policy",     label: "Data Policy",      icon: Database },
+    { id: "policy-rules",    label: "Policy Rules",     icon: Filter },
+    { id: "access-reviews",  label: "Access Reviews",   icon: ClipboardCheck },
+  ];
+
+  const pendingReviews = (accessReviews as any[]).filter(r => r.status === "pending").length;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-      <div className="md:col-span-1 space-y-2">
-        {roles.map(r => (
-          <button key={r.id} onClick={() => setSelected(r.id === selected ? null : r.id)}
-            className={`w-full text-left p-3 rounded-lg border transition-all ${selected === r.id ? "border-amber-600 bg-amber-900/20" : "border-slate-700 bg-slate-800/50 hover:border-slate-500"}`}>
-            <div className="flex justify-between items-start">
-              <div className="font-semibold text-sm text-slate-200">{r.label}</div>
-              <span className="text-xs font-mono bg-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded">{r.userCount}</span>
-            </div>
-            <div className="text-xs text-slate-500 mt-1">{r.level}</div>
-            {r.mfaRequired && <div className="flex items-center gap-1 mt-1.5"><Shield size={10} className="text-green-400" /><span className="text-xs text-green-400">MFA required</span></div>}
+    <div className="space-y-4">
+      {/* Inner tabs */}
+      <div className="flex flex-wrap gap-1 border-b border-slate-700 pb-1">
+        {innerTabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id as any)}
+            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-t transition-colors relative ${tab === t.id ? "bg-slate-700 text-slate-100 border border-slate-600" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"}`}>
+            <t.icon size={12} />{t.label}
+            {t.id === "access-reviews" && pendingReviews > 0 && (
+              <span className="ml-0.5 bg-red-600 text-white text-[9px] font-bold rounded-full px-1 min-w-[14px] text-center">{pendingReviews}</span>
+            )}
           </button>
         ))}
       </div>
 
-      <div className="md:col-span-2">
-        {detail ? (
-          <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-5 space-y-4">
-            <div>
-              <div className="text-lg font-bold text-slate-200">{detail.label}</div>
-              <div className="text-xs text-slate-400 mt-1">{detail.description}</div>
-            </div>
-            <div className="grid grid-cols-3 gap-3 text-sm">
-              <div className="bg-slate-700/40 rounded p-3">
-                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">Users</div>
-                <div className="text-xl font-bold font-mono text-amber-400">{detail.userCount}</div>
-              </div>
-              <div className="bg-slate-700/40 rounded p-3">
-                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">Session Timeout</div>
-                <div className="text-xl font-bold font-mono text-blue-400">{detail.sessionTimeoutMin}m</div>
-              </div>
-              <div className="bg-slate-700/40 rounded p-3">
-                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">MFA</div>
-                <div className={`text-sm font-bold mt-1 ${detail.mfaRequired ? "text-green-400" : "text-slate-500"}`}>
-                  {detail.mfaRequired ? "Required" : "Optional"}
+      {/* ── Roles tab ── */}
+      {tab === "roles" && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs border-slate-600 text-slate-300 hover:bg-slate-700"
+              onClick={() => setShowCreateRole(v => !v)}>
+              {showCreateRole ? <><X size={12} />Cancel</> : <><Plus size={12} />Create Custom Role</>}
+            </Button>
+          </div>
+
+          {/* Create role form */}
+          {showCreateRole && (
+            <div className="bg-slate-800/60 border border-amber-700/40 rounded-lg p-5 space-y-4">
+              <div className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Custom Role Configuration</div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1.5">Role Name *</label>
+                  <Input value={newRoleLabel} onChange={e => setNewRoleLabel(e.target.value)} placeholder="e.g. EMIS Data Coordinator"
+                    className="bg-slate-700/50 border-slate-600 text-slate-200 h-9 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1.5">Org Level</label>
+                  <Select value={newRoleLevel} onValueChange={setNewRoleLevel}>
+                    <SelectTrigger className="bg-slate-700/50 border-slate-600 text-slate-200 h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent className="bg-slate-800 border-slate-600">
+                      {["National","County","Sub-County","Institution","Custom"].map(l => <SelectItem key={l} value={l} className="text-slate-200">{l}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="text-xs text-slate-400 block mb-1.5">Description</label>
+                  <Input value={newRoleDesc} onChange={e => setNewRoleDesc(e.target.value)} placeholder="What does this role do?"
+                    className="bg-slate-700/50 border-slate-600 text-slate-200 h-9 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1.5">Session Timeout (minutes)</label>
+                  <Input type="number" value={newRoleTimeout} onChange={e => setNewRoleTimeout(Number(e.target.value))}
+                    className="bg-slate-700/50 border-slate-600 text-slate-200 h-9 text-sm" min={15} max={480} />
+                </div>
+                <div className="flex items-end pb-1">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={newRoleMfa} onChange={e => setNewRoleMfa(e.target.checked)}
+                      className="w-4 h-4 accent-amber-500" />
+                    <span className="text-sm text-slate-300">Require MFA</span>
+                  </label>
                 </div>
               </div>
+              <Button size="sm" disabled={!newRoleLabel.trim() || createRoleMutation.isPending}
+                className="bg-amber-600 hover:bg-amber-700 text-white"
+                onClick={() => createRoleMutation.mutate({ label: newRoleLabel, level: newRoleLevel, description: newRoleDesc, mfaRequired: newRoleMfa, sessionTimeoutMin: newRoleTimeout })}>
+                {createRoleMutation.isPending ? "Creating…" : "Create Role"}
+              </Button>
             </div>
-            <div>
-              <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Permission Scopes</div>
-              <div className="flex flex-wrap gap-1.5">
-                {detail.permissions.map(p => (
-                  <span key={p} className="text-xs px-2 py-0.5 bg-slate-700/60 text-slate-300 border border-slate-600 rounded font-mono">{p}</span>
-                ))}
-              </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="md:col-span-1 space-y-2">
+              {roles.map(r => (
+                <button key={r.id} onClick={() => setSelectedRole(r.id === selectedRole ? null : r.id)}
+                  className={`w-full text-left p-3 rounded-lg border transition-all ${selectedRole === r.id ? "border-amber-600 bg-amber-900/20" : "border-slate-700 bg-slate-800/50 hover:border-slate-500"}`}>
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="font-semibold text-sm text-slate-200 leading-tight">{r.label}</div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {(r as any).isCustom && <span className="text-[9px] bg-purple-900/50 border border-purple-700 text-purple-300 px-1 py-0.5 rounded">CUSTOM</span>}
+                      <span className="text-xs font-mono bg-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded">{r.userCount}</span>
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-500 mt-1">{r.level}</div>
+                  <div className="flex gap-2 mt-1.5">
+                    {r.mfaRequired && <div className="flex items-center gap-1"><Shield size={10} className="text-green-400" /><span className="text-[10px] text-green-400">MFA req.</span></div>}
+                    <div className="flex items-center gap-1"><Clock size={10} className="text-slate-500" /><span className="text-[10px] text-slate-500">{r.sessionTimeoutMin}m</span></div>
+                  </div>
+                </button>
+              ))}
             </div>
-            {detail.sensitiveModules.length > 0 && (
-              <div>
-                <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1"><AlertTriangle size={11} />Sensitive Module Access</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {detail.sensitiveModules.map(m => (
-                    <span key={m} className="text-xs px-2 py-0.5 bg-amber-900/30 text-amber-300 border border-amber-700 rounded">{m}</span>
+
+            <div className="md:col-span-2">
+              {roleDetail ? (
+                <div className="bg-slate-800/60 border border-slate-700 rounded-lg p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-lg font-bold text-slate-200">{roleDetail.label}</div>
+                        {(roleDetail as any).isCustom && <span className="text-[10px] bg-purple-900/50 border border-purple-700 text-purple-300 px-1.5 py-0.5 rounded">CUSTOM</span>}
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1">{roleDetail.description}</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 text-sm">
+                    <div className="bg-slate-700/40 rounded p-3">
+                      <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">Users</div>
+                      <div className="text-xl font-bold font-mono text-amber-400">{roleDetail.userCount}</div>
+                    </div>
+                    <div className="bg-slate-700/40 rounded p-3">
+                      <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">Session Timeout</div>
+                      <div className="text-xl font-bold font-mono text-blue-400">{roleDetail.sessionTimeoutMin}m</div>
+                    </div>
+                    <div className="bg-slate-700/40 rounded p-3">
+                      <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">MFA Enforcement</div>
+                      <div className={`text-sm font-bold mt-1 ${roleDetail.mfaRequired ? "text-green-400" : "text-slate-500"}`}>
+                        {roleDetail.mfaRequired ? "Required" : "Optional"}
+                      </div>
+                    </div>
+                  </div>
+                  {roleDetail.permissions.length > 0 && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Permission Scopes</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {roleDetail.permissions.map((p: string) => (
+                          <span key={p} className="text-xs px-2 py-0.5 bg-slate-700/60 text-slate-300 border border-slate-600 rounded font-mono">{p}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {roleDetail.sensitiveModules.length > 0 && (
+                    <div>
+                      <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1"><AlertTriangle size={11} />Sensitive Module Access</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {roleDetail.sensitiveModules.map((m: string) => (
+                          <span key={m} className="text-xs px-2 py-0.5 bg-amber-900/30 text-amber-300 border border-amber-700 rounded">{m}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {roleDetail.sensitiveModules.length === 0 && (
+                    <div className="text-xs text-slate-500 flex items-center gap-1"><CheckCircle2 size={11} className="text-green-500" />No sensitive module access granted for this role</div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center justify-center h-full min-h-48 bg-slate-800/30 border border-slate-700 rounded-lg">
+                  <div className="text-center text-slate-500 text-sm">
+                    <Lock size={24} className="mx-auto mb-2 opacity-40" />
+                    Select a role to view permission details
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Permission Matrix tab ── */}
+      {tab === "matrix" && (
+        <div className="space-y-3">
+          <div className="text-xs text-slate-400 flex flex-wrap gap-3 items-center">
+            <span className="font-semibold text-slate-300">Legend:</span>
+            {ACTION_META.map(a => (
+              <span key={a.key} className={`text-[10px] px-1.5 py-0.5 rounded border ${a.color}`}>{a.label} = {a.title}</span>
+            ))}
+            <span className="text-slate-600">– = no access</span>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-slate-700">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-800 border-b border-slate-700">
+                  <th className="text-left px-3 py-2.5 text-slate-400 font-semibold uppercase tracking-wider w-56 sticky left-0 bg-slate-800">Module</th>
+                  <th className="text-center px-1 py-2.5 text-slate-400 font-mono w-8 text-[10px]">Code</th>
+                  {ROLE_IDS.map(id => (
+                    <th key={id} className="text-center px-2 py-2.5 text-slate-400 font-semibold uppercase tracking-wide min-w-[80px]">
+                      <div className="truncate">{ROLE_SHORT[id]}</div>
+                    </th>
                   ))}
+                </tr>
+              </thead>
+              <tbody>
+                {matrix.map((row: any, i: number) => (
+                  <tr key={row.code} className={`border-b border-slate-700/50 ${i % 2 === 0 ? "bg-slate-900/30" : "bg-slate-800/20"} hover:bg-slate-700/20 transition-colors`}>
+                    <td className="px-3 py-2 text-slate-300 font-medium sticky left-0 bg-inherit">{row.module}</td>
+                    <td className="px-1 py-2 text-center text-slate-500 font-mono text-[10px]">{row.code}</td>
+                    {ROLE_IDS.map(roleId => (
+                      <td key={roleId} className="px-2 py-2 text-center">
+                        {row.permissions[roleId]
+                          ? <ActionCell actions={row.permissions[roleId]} />
+                          : <span className="text-slate-700 text-[10px]">n/a</span>
+                        }
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── Data Policy tab ── */}
+      {tab === "data-policy" && (
+        <div className="space-y-3">
+          <div className="text-xs text-slate-400">Data-level permissions define jurisdiction scope, PII visibility, row filtering, and export format per role — enforced at query time.</div>
+          <div className="overflow-x-auto rounded-lg border border-slate-700">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-800 border-b border-slate-700">
+                  {[["Role", "w-40"], ["Jurisdiction Scope", "w-56"], ["PII Access", "w-36"], ["Row-Level Filter", "w-36"], ["Column Masking", "w-64"], ["Export Format", "w-44"]].map(([h, w]) => (
+                    <th key={h} className={`text-left px-3 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider ${w}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {policies.map((p: any, i: number) => {
+                  const piiColor = p.piiAccess === "Full PII" ? "text-red-400" : p.piiAccess.includes("county") ? "text-amber-400" : p.piiAccess === "None — aggregate" ? "text-green-400" : "text-slate-300";
+                  return (
+                    <tr key={p.roleId} className={`border-b border-slate-700/50 ${i % 2 === 0 ? "bg-slate-900/30" : "bg-slate-800/20"}`}>
+                      <td className="px-3 py-2.5 font-semibold text-slate-200">{p.label}</td>
+                      <td className="px-3 py-2.5 text-slate-400">{p.jurisdiction}</td>
+                      <td className={`px-3 py-2.5 font-medium ${piiColor}`}>{p.piiAccess}</td>
+                      <td className="px-3 py-2.5 text-slate-400">{p.rowLevel}</td>
+                      <td className="px-3 py-2.5 text-slate-400 text-[10px]">{p.columnMasking}</td>
+                      <td className="px-3 py-2.5 text-slate-400 font-mono text-[10px]">{p.exportFormat}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="bg-slate-800/40 border border-slate-700 rounded-lg p-3 text-xs text-slate-400 flex gap-2">
+            <Shield size={13} className="text-blue-400 mt-0.5 shrink-0" />
+            <span>Data policies are enforced server-side at the query layer. County officers receive a row-filter injection limiting results to their county FIPS code. PII columns (National ID, DOB, contact) are masked or hidden based on role tier before response serialisation.</span>
+          </div>
+        </div>
+      )}
+
+      {/* ── Policy Rules tab ── */}
+      {tab === "policy-rules" && (
+        <div className="space-y-3">
+          <div className="text-xs text-slate-400">Active enforcement rules governing access decisions, session behaviour, and data handling across all roles. Reviewed quarterly by the Data Protection Officer.</div>
+          <div className="space-y-2">
+            {policyRules.map((rule: any) => {
+              const isReview = rule.status === "review";
+              return (
+                <div key={rule.id} className={`rounded-lg border p-4 flex gap-4 items-start ${isReview ? "border-amber-700/60 bg-amber-900/10" : "border-slate-700 bg-slate-800/40"}`}>
+                  <div className={`p-2 rounded-md shrink-0 ${isReview ? "bg-amber-900/30" : "bg-slate-700/60"}`}>
+                    <Filter size={14} className={isReview ? "text-amber-400" : "text-blue-400"} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-slate-200">{rule.rule}</span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${isReview ? "bg-amber-900/40 border-amber-700 text-amber-300" : "bg-green-900/30 border-green-700 text-green-400"}`}>{rule.status}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      <span className="text-[10px] text-slate-500">Enforcement: </span>
+                      <span className="text-[10px] bg-blue-900/30 border border-blue-800 text-blue-300 px-1.5 py-0.5 rounded font-mono">{rule.enforcement}</span>
+                      <span className="text-[10px] text-slate-600 ml-1">Last reviewed: {rule.lastReviewed}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {rule.appliesTo.map((r: string) => (
+                        <span key={r} className="text-[10px] bg-slate-700/60 text-slate-400 border border-slate-600 px-1.5 py-0.5 rounded font-mono">{ROLE_SHORT[r] ?? r}</span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── Access Reviews tab ── */}
+      {tab === "access-reviews" && (
+        <div className="space-y-3">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div className="text-xs text-slate-400">Periodic access review — users flagged for excessive inactivity, missing MFA, or risk indicators. DPO sign-off required.</div>
+            <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs border-slate-600 text-slate-300 hover:bg-slate-700"
+              onClick={() => qc.invalidateQueries({ queryKey: ["admin-access-reviews"] })}>
+              <RefreshCw size={12} />Refresh
+            </Button>
+          </div>
+
+          <div className="rounded-lg border border-slate-700 overflow-hidden">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-800 border-b border-slate-700">
+                  {["User", "Role", "County", "Days Since Review", "Risk Flag", "Recommendation", "Action"].map(h => (
+                    <th key={h} className="text-left px-3 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-700/50">
+                {(accessReviews as any[]).map(r => {
+                  const resolved = r.status !== "pending";
+                  return (
+                    <tr key={r.id} className={`${resolved ? "opacity-50" : ""} hover:bg-slate-800/50 transition-colors ${r.daysSinceReview > 180 ? "bg-red-950/20" : "bg-slate-900/30"}`}>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-slate-200">{r.userName}</div>
+                        <div className="text-slate-500 font-mono text-[10px]">{r.userId}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-400">{ROLE_SHORT[r.role] ?? r.role}</td>
+                      <td className="px-3 py-2.5 text-slate-400">{r.county}</td>
+                      <td className="px-3 py-2.5">
+                        <span className={`font-mono font-bold ${r.daysSinceReview > 180 ? "text-red-400" : r.daysSinceReview > 120 ? "text-amber-400" : "text-slate-300"}`}>{r.daysSinceReview}d</span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-start gap-1">
+                          <AlertTriangle size={10} className="text-amber-400 mt-0.5 shrink-0" />
+                          <span className="text-amber-300 leading-tight">{r.riskFlag}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-400 text-[10px]">{r.recommendation}</td>
+                      <td className="px-3 py-2.5">
+                        {resolved ? (
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${r.status === "approved" ? "bg-green-900/30 border-green-700 text-green-400" : r.status === "deferred" ? "bg-slate-700 border-slate-600 text-slate-400" : "bg-red-900/30 border-red-700 text-red-400"}`}>{r.status}</span>
+                        ) : (
+                          <div className="flex gap-1">
+                            <button onClick={() => reviewMutation.mutate({ id: r.id, status: "approved" })}
+                              className="px-2 py-1 bg-green-900/40 border border-green-700 text-green-300 rounded text-[10px] hover:bg-green-800/50 transition-colors" title="Approve / Retain access">
+                              <Check size={10} />
+                            </button>
+                            <button onClick={() => reviewMutation.mutate({ id: r.id, status: "revoked" })}
+                              className="px-2 py-1 bg-red-900/40 border border-red-700 text-red-300 rounded text-[10px] hover:bg-red-800/50 transition-colors" title="Revoke access">
+                              <X size={10} />
+                            </button>
+                            <button onClick={() => reviewMutation.mutate({ id: r.id, status: "deferred" })}
+                              className="px-2 py-1 bg-slate-700/60 border border-slate-600 text-slate-400 rounded text-[10px] hover:bg-slate-600/50 transition-colors" title="Defer review">
+                              <MinusCircle size={10} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: "Pending Review", value: (accessReviews as any[]).filter(r => r.status === "pending").length, color: "text-amber-400" },
+              { label: "Access Approved", value: (accessReviews as any[]).filter(r => r.status === "approved").length, color: "text-green-400" },
+              { label: "Revoked / Deferred", value: (accessReviews as any[]).filter(r => ["revoked","deferred"].includes(r.status)).length, color: "text-red-400" },
+            ].map(s => (
+              <div key={s.label} className="bg-slate-800/40 border border-slate-700 rounded-lg p-3 text-center">
+                <div className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
               </div>
-            )}
-            {detail.sensitiveModules.length === 0 && (
-              <div className="text-xs text-slate-500 flex items-center gap-1"><CheckCircle2 size={11} className="text-green-500" />No sensitive module access granted</div>
-            )}
+            ))}
           </div>
-        ) : (
-          <div className="flex items-center justify-center h-full min-h-48 bg-slate-800/30 border border-slate-700 rounded-lg">
-            <div className="text-center text-slate-500 text-sm">
-              <Lock size={24} className="mx-auto mb-2 opacity-40" />
-              Select a role to view permission details
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
