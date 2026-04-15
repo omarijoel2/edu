@@ -251,6 +251,62 @@ router.get("/county-equity", (_req, res) => {
 
 router.get("/scenarios", (_req, res) => res.json(scenarios));
 
+// ─── Create scenario ──────────────────────────────────────────────────────────
+router.post("/scenarios", (req, res) => {
+  const { interventionType, targetCategory, scale, scope, timeline, createdBy } = req.body as Record<string, string>;
+
+  const typeLabels: Record<string, string> = {
+    "capacity-expansion":        "Expand",
+    "admissions-policy":         "Raise Cutoff",
+    "programme-rationalisation": "Phase Out",
+    "equity-rebalancing":        "Equity Rebalance",
+  };
+  const categoryLabels: Record<string, string> = {
+    "capacity-expansion":        "Capacity Expansion",
+    "admissions-policy":         "Admissions Policy",
+    "programme-rationalisation": "Programme Rationalisation",
+    "equity-rebalancing":        "Equity Rebalancing",
+  };
+  const descriptions: Record<string, string> = {
+    "capacity-expansion":        `Increase approved capacity by ${scale} for ${targetCategory} programmes in ${scope}. Funded via supplementary CUE-approved institutional grants over ${timeline}.`,
+    "admissions-policy":         `Apply KCSE cutoff adjustment (${scale}) for ${targetCategory} programmes to reduce forced placement and improve completion rates across ${scope}. Implementation: ${timeline}.`,
+    "programme-rationalisation": `Review and phase out ${scale} of low-sustainability ${targetCategory} programmes in ${scope}. Released capacity redirected to high-demand alternatives. Timeline: ${timeline}.`,
+    "equity-rebalancing":        `Increase placement quota (${scale}) for ${targetCategory} programmes serving ${scope} learners. Requires supplementary bursary allocation. Implementation: ${timeline}.`,
+  };
+
+  const costEstimates: Record<string, number> = {
+    "capacity-expansion":        Math.floor(Math.random() * 60000000 + 40000000),
+    "equity-rebalancing":        Math.floor(Math.random() * 30000000 + 20000000),
+    "programme-rationalisation": 0,
+    "admissions-policy":         0,
+  };
+
+  const sc: any = {
+    id: `sc-${Date.now()}`,
+    name: `${typeLabels[interventionType] ?? "Custom"} — ${targetCategory} (${scale}) — ${scope}`,
+    description: descriptions[interventionType] ?? `Policy scenario for ${targetCategory}`,
+    category: categoryLabels[interventionType] ?? "Custom",
+    status: "draft",
+    createdBy: createdBy || "KUCCPS Analyst",
+    createdAt: new Date().toISOString().split("T")[0],
+    lastRun: null,
+    parameters: { interventionType, targetCategory, scale, scope, timeline },
+    projectedImpact: null,
+    estimatedCostKES: costEstimates[interventionType] ?? 0,
+  };
+  scenarios.push(sc);
+  res.status(201).json(sc);
+});
+
+// ─── Update status ────────────────────────────────────────────────────────────
+router.patch("/scenarios/:id/status", (req, res) => {
+  const sc = scenarios.find(s => s.id === req.params.id);
+  if (!sc) return res.status(404).json({ error: "Not found" });
+  sc.status = (req.body as any).status;
+  res.json(sc);
+});
+
+// ─── Run (model) scenario ─────────────────────────────────────────────────────
 router.post("/scenarios/:id/run", (req, res) => {
   const sc = scenarios.find(s => s.id === req.params.id);
   if (!sc) return res.status(404).json({ error: "Not found" });
@@ -268,6 +324,14 @@ router.post("/scenarios/:id/run", (req, res) => {
   }
   scenarioRunLog.push({ scenarioId: sc.id, runAt: sc.lastRun, status: "completed" });
   res.json(sc);
+});
+
+// ─── Delete scenario ──────────────────────────────────────────────────────────
+router.delete("/scenarios/:id", (req, res) => {
+  const idx = scenarios.findIndex(s => s.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: "Not found" });
+  scenarios.splice(idx, 1);
+  res.status(204).end();
 });
 
 export default router;

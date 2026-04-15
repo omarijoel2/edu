@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useEffect } from "react";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,12 +10,51 @@ import {
   GraduationCap, ArrowRight, TrendingDown, TrendingUp, Percent, AlertTriangle,
   RefreshCw, CheckCircle, FlaskConical, Leaf, Building2,
   Users, BarChart4, ChevronRight, Target, BookOpen, Zap,
-  MapPin, ArrowUpRight, Minus, Globe,
+  MapPin, ArrowUpRight, Minus, Globe, Plus, Trash2, X, CheckCircle2,
 } from "lucide-react";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 import { formatNumber } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+
+// ─── Scenario builder constants ───────────────────────────────────────────────
+const INTERVENTION_TYPES = [
+  {
+    id: "capacity-expansion",
+    label: "Capacity Expansion",
+    icon: Building2,
+    description: "Increase approved seats for high-demand KUCCPS programmes",
+    scales: ["+10%", "+15%", "+20%", "+25%", "+30%"],
+  },
+  {
+    id: "admissions-policy",
+    label: "Admissions Policy",
+    icon: Target,
+    description: "Adjust KCSE grade cutoffs to reduce forced placement",
+    scales: ["C → C+", "C+ → B-", "B- → B", "Aptitude test supplement"],
+  },
+  {
+    id: "programme-rationalisation",
+    label: "Programme Rationalisation",
+    icon: FlaskConical,
+    description: "Phase out or restructure low-sustainability programmes",
+    scales: ["1–2 programmes", "3–4 programmes", "5+ programmes", "Full category review"],
+  },
+  {
+    id: "equity-rebalancing",
+    label: "Equity Rebalancing",
+    icon: Leaf,
+    description: "Increase ASAL and underserved county placement quotas",
+    scales: ["+10% quota", "+15% quota", "+20% quota", "+25% quota"],
+  },
+];
+const SC_CATEGORIES = ["STEM", "Health Sciences", "Education", "Arts & Humanities", "Business", "Engineering", "Agriculture", "National (All)"];
+const SC_SCOPES = ["National", "Nairobi Metro", "Coast Region", "Rift Valley", "ASAL Counties", "Western Kenya", "Central Kenya"];
+const SC_TIMELINES = ["1 Intake Cycle", "2 Intake Cycles", "3 Intake Cycles"];
 
 function riskColor(level: string) {
   if (level === "critical") return "text-rose-400";
@@ -46,6 +85,64 @@ export default function Placement() {
   const [section, setSection] = useSection("overview");
   const [runningScenario, setRunningScenario] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  // ─── Scenario builder state ─────────────────────────────────────────────────
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [builderType, setBuilderType] = useState("capacity-expansion");
+  const [builderCategory, setBuilderCategory] = useState("STEM");
+  const [builderScale, setBuilderScale] = useState("+20%");
+  const [builderScope, setBuilderScope] = useState("National");
+  const [builderTimeline, setBuilderTimeline] = useState("2 Intake Cycles");
+
+  useEffect(() => {
+    const iv = INTERVENTION_TYPES.find(t => t.id === builderType);
+    if (iv?.scales?.length) setBuilderScale(iv.scales[0]);
+  }, [builderType]);
+
+  const previewName = (() => {
+    const prefix: Record<string, string> = {
+      "capacity-expansion": "Expand",
+      "admissions-policy": "Raise Cutoff",
+      "programme-rationalisation": "Phase Out",
+      "equity-rebalancing": "Equity Rebalance",
+    };
+    return `${prefix[builderType] ?? "Custom"} — ${builderCategory} (${builderScale}) — ${builderScope}`;
+  })();
+  const previewCost = (() => {
+    if (builderType === "capacity-expansion") {
+      const pct = parseInt(builderScale, 10) || 20;
+      return `KES ${(pct * 4.2).toFixed(0)}M est.`;
+    }
+    if (builderType === "equity-rebalancing") {
+      const pct = parseInt(builderScale, 10) || 15;
+      return `KES ${(pct * 2.8).toFixed(0)}M est.`;
+    }
+    return "Policy change — no direct cost";
+  })();
+
+  const createMutation = useMutation({
+    mutationFn: (body: object) =>
+      fetch(`${BASE}/api/placement/scenarios`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(r => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["placement-scenarios"] });
+      setShowBuilder(false);
+      toast({ title: "Scenario created", description: `"${previewName}" added as draft.` });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      fetch(`${BASE}/api/placement/scenarios/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["placement-scenarios"] });
+      toast({ title: "Scenario deleted" });
+    },
+  });
 
   const { data: stats, isLoading: loadingStats } = useQuery<any>({
     queryKey: ["placement-stats"],
@@ -946,87 +1043,210 @@ export default function Placement() {
 
         {/* ─── SCENARIO MODELLING ─── */}
         <TabsContent value="scenarios" className="space-y-4">
-          {loadingScenarios ? <Skeleton className="h-64 w-full" /> : (
-            <>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 flex-wrap">
-                  {[["draft", "Draft"], ["modelled", "Modelled"]].map(([status, label]) => (
-                    <div key={status} className="flex items-center gap-1.5 text-xs">
-                      <div className={`w-2 h-2 rounded-full ${status === "modelled" ? "bg-emerald-400" : "bg-amber-400"}`} />
-                      <span className="text-muted-foreground">{label}: </span>
-                      <span className="font-mono">{(scenarios ?? []).filter(s => s.status === status).length}</span>
-                    </div>
-                  ))}
+          {/* Toolbar */}
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              {[["draft", "Draft", "bg-amber-400"], ["modelled", "Modelled", "bg-emerald-400"], ["approved", "Approved", "bg-blue-400"]].map(([status, label, dot]) => (
+                <div key={status} className="flex items-center gap-1.5 text-xs">
+                  <div className={`w-2 h-2 rounded-full ${dot}`} />
+                  <span className="text-muted-foreground">{label}: </span>
+                  <span className="font-mono">{(scenarios ?? []).filter((s: any) => s.status === status).length}</span>
                 </div>
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => refetchScenarios()}>
-                  <RefreshCw className="h-3.5 w-3.5" />Refresh
-                </Button>
-              </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" className="gap-2 h-8 text-xs" onClick={() => refetchScenarios()}>
+                <RefreshCw className="h-3.5 w-3.5" />Refresh
+              </Button>
+              <Button size="sm" className="gap-2 h-8 text-xs bg-primary hover:bg-primary/90"
+                onClick={() => setShowBuilder(v => !v)}>
+                {showBuilder ? <><X className="h-3.5 w-3.5" />Close Builder</> : <><Plus className="h-3.5 w-3.5" />New Scenario</>}
+              </Button>
+            </div>
+          </div>
 
-              {(scenarios ?? []).map(sc => {
-                const isRunning = runningScenario === sc.id;
-                const hasResult = sc.status === "modelled" && sc.projectedImpact;
-                return (
-                  <Card key={sc.id} className={`border-l-4 ${hasResult ? "border-l-emerald-500" : "border-l-amber-500"}`}>
-                    <CardContent className="pt-4 pb-3 space-y-3">
+          {/* ── Builder Panel ── */}
+          {showBuilder && (
+            <Card className="border-primary/30 bg-primary/5">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <FlaskConical className="h-4 w-4 text-primary" />Scenario Builder
+                </CardTitle>
+                <CardDescription className="text-xs">Select intervention type, target, scale, and scope — name and cost auto-generated</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                {/* Intervention type cards */}
+                <div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">Intervention Type</div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    {INTERVENTION_TYPES.map(iv => (
+                      <button key={iv.id} onClick={() => setBuilderType(iv.id)}
+                        className={`p-3 rounded-lg border text-left transition-all ${builderType === iv.id ? "border-primary bg-primary/10" : "border-border/40 bg-muted/10 hover:border-border"}`}>
+                        <iv.icon className={`h-4 w-4 mb-1.5 ${builderType === iv.id ? "text-primary" : "text-muted-foreground"}`} />
+                        <div className={`text-xs font-semibold ${builderType === iv.id ? "text-foreground" : "text-muted-foreground"}`}>{iv.label}</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5 leading-tight">{iv.description}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <span className="font-semibold text-sm">{sc.name}</span>
-                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase tracking-wider ${hasResult ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" : "bg-amber-500/15 border-amber-500/30 text-amber-400"}`}>{sc.status}</span>
-                            <span className="text-[10px] bg-muted/30 border border-border/40 text-muted-foreground px-1.5 py-0.5 rounded">{sc.category}</span>
-                          </div>
-                          <p className="text-xs text-muted-foreground">{sc.description}</p>
-                          <div className="flex items-center gap-3 mt-1 text-[10px] text-muted-foreground">
-                            <span>By: {sc.createdBy}</span>
-                            <span>Created: {sc.createdAt}</span>
-                            {sc.lastRun && <span>Last run: {new Date(sc.lastRun).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" })}</span>}
-                          </div>
+                {/* Dropdowns row */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Target Category</div>
+                    <Select value={builderCategory} onValueChange={setBuilderCategory}>
+                      <SelectTrigger className="h-9 text-xs bg-background border-border/60">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SC_CATEGORIES.map(c => <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Scale / Magnitude</div>
+                    <Select value={builderScale} onValueChange={setBuilderScale}>
+                      <SelectTrigger className="h-9 text-xs bg-background border-border/60">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(INTERVENTION_TYPES.find(t => t.id === builderType)?.scales ?? []).map(s =>
+                          <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Geographic Scope</div>
+                    <Select value={builderScope} onValueChange={setBuilderScope}>
+                      <SelectTrigger className="h-9 text-xs bg-background border-border/60">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SC_SCOPES.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Timeline</div>
+                    <Select value={builderTimeline} onValueChange={setBuilderTimeline}>
+                      <SelectTrigger className="h-9 text-xs bg-background border-border/60">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SC_TIMELINES.map(t => <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* Preview panel + submit */}
+                <div className="flex flex-col md:flex-row gap-4 items-start">
+                  <div className="flex-1 bg-muted/20 border border-border/40 rounded-lg p-3 space-y-2">
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Scenario Preview</div>
+                    <div className="text-sm font-semibold text-foreground">{previewName}</div>
+                    <div className="flex gap-4 flex-wrap text-xs text-muted-foreground">
+                      <span>Category: <span className="text-foreground">{INTERVENTION_TYPES.find(t => t.id === builderType)?.label}</span></span>
+                      <span>Timeline: <span className="text-foreground">{builderTimeline}</span></span>
+                      <span>Est. cost: <span className="text-primary font-mono">{previewCost}</span></span>
+                    </div>
+                  </div>
+                  <Button size="sm" className="gap-2 h-9 shrink-0" disabled={createMutation.isPending}
+                    onClick={() => createMutation.mutate({
+                      interventionType: builderType,
+                      targetCategory: builderCategory,
+                      scale: builderScale,
+                      scope: builderScope,
+                      timeline: builderTimeline,
+                    })}>
+                    {createMutation.isPending
+                      ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" />Creating…</>
+                      : <><CheckCircle2 className="h-3.5 w-3.5" />Create Scenario</>}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ── Scenario cards ── */}
+          {loadingScenarios ? <Skeleton className="h-64 w-full" /> : (
+            (scenarios ?? []).map((sc: any) => {
+              const isRunning = runningScenario === sc.id;
+              const hasResult = sc.status === "modelled" && sc.projectedImpact;
+              const statusColor = sc.status === "approved" ? "border-l-blue-500" : hasResult ? "border-l-emerald-500" : "border-l-amber-500";
+              const statusBadge = sc.status === "approved"
+                ? "bg-blue-500/15 border-blue-500/30 text-blue-400"
+                : hasResult ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
+                : "bg-amber-500/15 border-amber-500/30 text-amber-400";
+              return (
+                <Card key={sc.id} className={`border-l-4 ${statusColor}`}>
+                  <CardContent className="pt-4 pb-3 space-y-3">
+
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="font-semibold text-sm">{sc.name}</span>
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase tracking-wider ${statusBadge}`}>{sc.status}</span>
+                          <span className="text-[10px] bg-muted/30 border border-border/40 text-muted-foreground px-1.5 py-0.5 rounded">{sc.category}</span>
                         </div>
-                        <Button variant="outline" size="sm" className="gap-2 shrink-0 h-8 text-xs" disabled={isRunning}
+                        <p className="text-xs text-muted-foreground">{sc.description}</p>
+                        <div className="flex items-center gap-3 mt-1 text-[10px] text-muted-foreground">
+                          <span>By: {sc.createdBy}</span>
+                          <span>Created: {sc.createdAt}</span>
+                          {sc.lastRun && <span>Last run: {new Date(sc.lastRun).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" })}</span>}
+                          {sc.estimatedCostKES > 0 && <span>Est. cost: KES {(sc.estimatedCostKES / 1000000).toFixed(1)}M</span>}
+                        </div>
+                      </div>
+                      <div className="flex gap-2 shrink-0">
+                        <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs" disabled={isRunning}
                           onClick={() => runScenario(sc.id)}>
                           {isRunning ? <><RefreshCw className="h-3 w-3 animate-spin" />Running…</> : <><FlaskConical className="h-3 w-3" />Run Model</>}
                         </Button>
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          disabled={deleteMutation.isPending}
+                          onClick={() => deleteMutation.mutate(sc.id)}
+                          title="Delete scenario">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
+                    </div>
 
-                      {/* Parameters */}
-                      <div className="flex flex-wrap gap-2">
-                        {Object.entries(sc.parameters).map(([key, val]) => (
-                          <div key={key} className="text-[10px] bg-muted/20 border border-border/30 rounded px-2 py-1">
-                            <span className="text-muted-foreground">{key.replace(/([A-Z])/g, ' $1').trim()}: </span>
-                            <span className="font-mono text-foreground">{Array.isArray(val) ? (val as string[]).join(", ") : String(val)}</span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Projected impact — shown when modelled */}
-                      {hasResult && (
-                        <div className="border-t border-border/30 pt-3">
-                          <div className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-2">Projected Impact</div>
-                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                            {[
-                              { label: "National Fill Rate", value: sc.projectedImpact.nationalFillRateChange, positive: true },
-                              { label: "Completion Rate", value: sc.projectedImpact.completionRateChange, positive: true },
-                              { label: "Leakage Reduction", value: formatNumber(Math.abs(sc.projectedImpact.leakageReduction)) + " students", positive: true },
-                              { label: "Cost Saving", value: `KES ${(sc.projectedImpact.costSavingKES / 1000000).toFixed(1)}M`, positive: true },
-                              { label: "Students Affected", value: formatNumber(sc.projectedImpact.studentsAffected), positive: null },
-                              { label: "Timeline", value: `${sc.projectedImpact.timelineMonths} months`, positive: null },
-                            ].map(item => (
-                              <div key={item.label} className="bg-muted/20 rounded px-3 py-2">
-                                <div className="text-[10px] text-muted-foreground">{item.label}</div>
-                                <div className={`text-sm font-bold font-mono ${item.positive === true ? "text-emerald-400" : item.positive === false ? "text-destructive" : "text-foreground"}`}>{item.value}</div>
-                              </div>
-                            ))}
-                          </div>
+                    {/* Parameters */}
+                    <div className="flex flex-wrap gap-2">
+                      {Object.entries(sc.parameters).map(([key, val]) => (
+                        <div key={key} className="text-[10px] bg-muted/20 border border-border/30 rounded px-2 py-1">
+                          <span className="text-muted-foreground">{key.replace(/([A-Z])/g, ' $1').trim()}: </span>
+                          <span className="font-mono text-foreground">{Array.isArray(val) ? (val as string[]).join(", ") : String(val)}</span>
                         </div>
-                      )}
+                      ))}
+                    </div>
 
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </>
+                    {/* Projected impact — shown when modelled */}
+                    {hasResult && (
+                      <div className="border-t border-border/30 pt-3">
+                        <div className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-2">Projected Impact</div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                          {[
+                            { label: "National Fill Rate", value: sc.projectedImpact.nationalFillRateChange, positive: true },
+                            { label: "Completion Rate", value: sc.projectedImpact.completionRateChange, positive: true },
+                            { label: "Leakage Reduction", value: formatNumber(Math.abs(sc.projectedImpact.leakageReduction)) + " students", positive: true },
+                            { label: "Cost Saving", value: `KES ${(sc.projectedImpact.costSavingKES / 1000000).toFixed(1)}M`, positive: true },
+                            { label: "Students Affected", value: formatNumber(sc.projectedImpact.studentsAffected), positive: null },
+                            { label: "Timeline", value: `${sc.projectedImpact.timelineMonths} months`, positive: null },
+                          ].map(item => (
+                            <div key={item.label} className="bg-muted/20 rounded px-3 py-2">
+                              <div className="text-[10px] text-muted-foreground">{item.label}</div>
+                              <div className={`text-sm font-bold font-mono ${item.positive === true ? "text-emerald-400" : item.positive === false ? "text-destructive" : "text-foreground"}`}>{item.value}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  </CardContent>
+                </Card>
+              );
+            })
           )}
         </TabsContent>
 
