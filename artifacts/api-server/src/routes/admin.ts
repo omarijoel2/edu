@@ -496,6 +496,200 @@ router.post("/config/history/:id/rollback", (req, res) => {
   return res.json(rollback);
 });
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// M05 — DATA GOVERNANCE & STEWARDSHIP
+// ═══════════════════════════════════════════════════════════════════════════════
+const issueStatusStore: Record<string, string> = {};
+const certStore: Record<string, string> = {};
+
+const DATASETS = [
+  { id: "ds-01", domain: "Enrollment",  label: "NEMIS Learner Registry",          source: "NEMIS",    owner: "Dir. Basic Education", steward: "Dr. Samuel Waithaka",    quality: { completeness: 94, accuracy: 88, consistency: 91, timeliness: 79 }, certification: "certified",   lastCertified: "2024-01-15", recordCount: 12840000, lastSync: "2024-01-29T02:00:00Z" },
+  { id: "ds-02", domain: "Funding",     label: "Capitation Disbursement Records",  source: "Treasury", owner: "Dir. Finance",          steward: "Esther Njoroge",         quality: { completeness: 97, accuracy: 95, consistency: 93, timeliness: 88 }, certification: "certified",   lastCertified: "2024-01-10", recordCount: 47320,    lastSync: "2024-01-28T06:00:00Z" },
+  { id: "ds-03", domain: "Teachers",   label: "TSC Teacher Payroll Register",      source: "TSC",      owner: "Dir. Teacher Service",  steward: "George Akinyi",          quality: { completeness: 89, accuracy: 82, consistency: 86, timeliness: 71 }, certification: "provisional", lastCertified: "2023-11-20", recordCount: 362500,   lastSync: "2024-01-27T04:00:00Z" },
+  { id: "ds-04", domain: "Placement",  label: "KUCCPS Placement Outcomes",        source: "KUCCPS",   owner: "Dir. University Educ.", steward: "Dr. Samuel Waithaka",    quality: { completeness: 92, accuracy: 90, consistency: 88, timeliness: 95 }, certification: "certified",   lastCertified: "2024-01-05", recordCount: 174000,   lastSync: "2024-01-26T08:00:00Z" },
+  { id: "ds-05", domain: "Enrollment", label: "EMIS County Attendance Records",   source: "EMIS",     owner: "County Officers",       steward: "Roselyne Auma Ochieng",  quality: { completeness: 71, accuracy: 74, consistency: 68, timeliness: 62 }, certification: "draft",       lastCertified: null,         recordCount: 28400000, lastSync: "2024-01-22T12:00:00Z" },
+  { id: "ds-06", domain: "Funding",    label: "CDF School Grants Register",       source: "NG-CDF",   owner: "Dir. Finance",          steward: "Esther Njoroge",         quality: { completeness: 85, accuracy: 80, consistency: 78, timeliness: 84 }, certification: "provisional", lastCertified: "2023-12-01", recordCount: 22180,    lastSync: "2024-01-25T10:00:00Z" },
+  { id: "ds-07", domain: "Teachers",  label: "TPAD Performance Appraisal Data",  source: "TPAD",     owner: "Dir. Teacher Service",  steward: "George Akinyi",          quality: { completeness: 78, accuracy: 85, consistency: 80, timeliness: 55 }, certification: "draft",       lastCertified: null,         recordCount: 341000,   lastSync: "2024-01-20T06:00:00Z" },
+];
+
+const GOV_POLICIES = [
+  { id: "gp-01", title: "Dataset Naming Convention Standard", category: "Naming",     version: "2.1", status: "active",   lastReviewed: "2024-01-10", owner: "Data Office", summary: "All dataset identifiers must follow domain_source_entity_vYYMM pattern" },
+  { id: "gp-02", title: "Enrollment Data Quality SLA",        category: "Quality",    version: "1.3", status: "active",   lastReviewed: "2024-01-15", owner: "Dir. Basic Education", summary: "Completeness ≥90%, Accuracy ≥85%, Timeliness ≤7 days for NEMIS datasets" },
+  { id: "gp-03", title: "Financial Data Certification Policy",category: "Certification",version:"1.0",status: "active",   lastReviewed: "2023-12-01", owner: "Dir. Finance", summary: "Treasury and CDF datasets require dual approval before certification" },
+  { id: "gp-04", title: "Data Correction Approval Workflow",  category: "Workflow",   version: "1.2", status: "active",   lastReviewed: "2024-01-05", owner: "Data Office", summary: "All corrections to certified datasets require steward + owner co-approval" },
+  { id: "gp-05", title: "Schema Versioning & Migration Policy",category:"Schema",     version: "1.1", status: "review",   lastReviewed: "2023-10-15", owner: "Data Office", summary: "Breaking schema changes require 30-day notice and parallel migration" },
+  { id: "gp-06", title: "Timeliness Threshold by Domain",    category: "Quality",    version: "1.0", status: "active",   lastReviewed: "2024-01-15", owner: "Data Office", summary: "NEMIS: 24h | Treasury: 72h | TSC: 7 days | EMIS county submissions: 14 days" },
+];
+
+let issueCounter = 100;
+const GOV_ISSUES: any[] = [
+  { id: "gi-001", datasetId: "ds-05", dataset: "EMIS County Attendance", dimension: "Completeness", severity: "high",     title: "37 sub-county attendance records missing for Turkana — Dec 2023",   steward: "Roselyne Auma Ochieng", opened: "2024-01-15", slaDeadline: "2024-01-29", status: "in_progress", resolution: null },
+  { id: "gi-002", datasetId: "ds-03", dataset: "TSC Teacher Payroll",    dimension: "Accuracy",     severity: "critical", title: "4,820 payroll entries lack matching NEMIS institution codes",         steward: "George Akinyi",         opened: "2024-01-10", slaDeadline: "2024-01-24", status: "open",         resolution: null },
+  { id: "gi-003", datasetId: "ds-07", dataset: "TPAD Appraisal Data",    dimension: "Timeliness",   severity: "medium",   title: "TPAD Q3 2023 appraisals not synced — 89,000 records pending",       steward: "George Akinyi",         opened: "2024-01-18", slaDeadline: "2024-02-01", status: "open",         resolution: null },
+  { id: "gi-004", datasetId: "ds-06", dataset: "CDF Grants Register",    dimension: "Consistency",  severity: "medium",   title: "12 schools appear in CDF register but absent from NEMIS registry",   steward: "Esther Njoroge",        opened: "2024-01-12", slaDeadline: "2024-01-26", status: "in_progress", resolution: null },
+  { id: "gi-005", datasetId: "ds-01", dataset: "NEMIS Learner Registry", dimension: "Timeliness",   severity: "low",      title: "Coast Region NEMIS sync delayed >48h on 2024-01-22",               steward: "Dr. Samuel Waithaka",   opened: "2024-01-22", slaDeadline: "2024-02-05", status: "resolved",     resolution: "Sync resumed — ISP outage in Mombasa confirmed and resolved" },
+  { id: "gi-006", datasetId: "ds-02", dataset: "Capitation Records",     dimension: "Accuracy",     severity: "high",     title: "Garissa County FY24 capitation disbursement figures inconsistent with Treasury ledger", steward: "Esther Njoroge", opened: "2024-01-20", slaDeadline: "2024-02-03", status: "open", resolution: null },
+];
+
+// Governance routes
+router.get("/governance/datasets", (_req, res) => {
+  const ds = DATASETS.map(d => ({ ...d, certification: certStore[d.id] ?? d.certification }));
+  res.json(ds);
+});
+router.patch("/governance/datasets/:id/certification", (req, res) => {
+  const { status } = req.body as { status: string };
+  certStore[req.params.id] = status;
+  const ds = DATASETS.find(d => d.id === req.params.id);
+  res.json({ ...(ds ?? { id: req.params.id }), certification: status });
+});
+router.get("/governance/issues", (req, res) => {
+  const { status, severity } = req.query as Record<string, string>;
+  let issues = GOV_ISSUES.map(i => ({ ...i, status: issueStatusStore[i.id] ?? i.status }));
+  if (status && status !== "all") issues = issues.filter(i => i.status === status);
+  if (severity && severity !== "all") issues = issues.filter(i => i.severity === severity);
+  res.json(issues);
+});
+router.patch("/governance/issues/:id", (req, res) => {
+  const { status, resolution } = req.body as any;
+  const issue = GOV_ISSUES.find(i => i.id === req.params.id);
+  if (status) issueStatusStore[req.params.id] = status;
+  res.json({ ...(issue ?? { id: req.params.id }), status: status ?? issueStatusStore[req.params.id], resolution });
+});
+router.post("/governance/issues", (req, res) => {
+  const body = req.body as any;
+  const issue = { id: `gi-${++issueCounter}`, ...body, opened: new Date().toISOString().split("T")[0], status: "open", resolution: null };
+  GOV_ISSUES.push(issue);
+  res.status(201).json(issue);
+});
+router.get("/governance/policies", (_req, res) => res.json(GOV_POLICIES));
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// M06 — AUDIT LOGGING & ACTIVITY TRACKING
+// ═══════════════════════════════════════════════════════════════════════════════
+const AUDIT_EVENTS = [
+  { id: "ae-001", timestamp: "2024-01-29T09:02:18Z", actor: "Grace Wanjiku Mwangi",   role: "county-officer",       action: "VIEW",     resource: "enrollment.county_summary",      resourceId: "Nairobi-2024",    outcome: "success", ip: "41.90.64.22",   sessionId: "sess-a1b2", module: "M01", county: "Nairobi",  beforeValue: null, afterValue: null, details: "County enrollment dashboard accessed" },
+  { id: "ae-002", timestamp: "2024-01-29T08:30:00Z", actor: "Dr. Samuel Waithaka",    role: "intelligence-analyst", action: "VIEW",     resource: "ghost_detection.flags",          resourceId: "batch-2024-01",   outcome: "success", ip: "41.90.11.8",    sessionId: "sess-g7h8", module: "M04", county: "National", beforeValue: null, afterValue: null, details: "Ghost detection flag list accessed — 2,847 records" },
+  { id: "ae-003", timestamp: "2024-01-29T08:14:04Z", actor: "James Kipchoge",         role: "national-admin",       action: "EXPORT",   resource: "funding.disbursement_report",    resourceId: "FY2024-Q3",       outcome: "success", ip: "196.201.212.8", sessionId: "sess-c3d4", module: "M05", county: "National", beforeValue: null, afterValue: null, details: "Exported FY2024 Q3 disbursement report — 47,320 rows, CSV" },
+  { id: "ae-004", timestamp: "2024-01-29T08:00:00Z", actor: "Ann Wairimu Kimani",     role: "subcounty-director",   action: "VIEW",     resource: "enrollment.school_detail",       resourceId: "NEMIS-14201",     outcome: "success", ip: "41.90.64.55",   sessionId: "sess-x1y2", module: "M01", county: "Nairobi",  beforeValue: null, afterValue: null, details: "Kibera Primary School enrollment detail viewed" },
+  { id: "ae-005", timestamp: "2024-01-29T07:42:00Z", actor: "Dr. Amina Odhiambo",    role: "national-admin",       action: "UPDATE",   resource: "config.threshold",               resourceId: "th-01",           outcome: "success", ip: "196.200.148.22",sessionId: "sess-m1n2", module: "ADM", county: "National", beforeValue: "70", afterValue: "72", details: "Fill rate red threshold updated from 70 to 72" },
+  { id: "ae-006", timestamp: "2024-01-29T07:30:00Z", actor: "Francis Cheruiyot Kirui",role: "subcounty-director",  action: "VIEW",     resource: "capacity.school_capacity",       resourceId: "Nakuru-East-batch",outcome: "success",ip: "41.90.220.4",  sessionId: "sess-s7t8", module: "M03", county: "Nakuru",   beforeValue: null, afterValue: null, details: "Nakuru East sub-county capacity dashboard" },
+  { id: "ae-007", timestamp: "2024-01-29T07:01:42Z", actor: "Stephen Kiplangat Bett", role: "data-entry",          action: "CREATE",   resource: "enrollment.school_record",       resourceId: "NEMIS-38821",     outcome: "success", ip: "105.163.2.87",  sessionId: "sess-e5f6", module: "M01", county: "Nakuru",   beforeValue: null, afterValue: "{enrolled:142,grade:PP1}", details: "New enrollment record created for Rongai North Primary" },
+  { id: "ae-008", timestamp: "2024-01-28T17:12:00Z", actor: "Peter Otieno Omollo",    role: "county-officer",       action: "VIEW",     resource: "ghost_detection.flags",          resourceId: "Kisumu-batch",    outcome: "denied",  ip: "197.232.80.14", sessionId: null,        module: "M04", county: "Kisumu",   beforeValue: null, afterValue: null, details: "Access denied — account suspended" },
+  { id: "ae-009", timestamp: "2024-01-28T15:30:00Z", actor: "George Mboya Akinyi",    role: "intelligence-analyst", action: "EXPORT",   resource: "equity.county_summary",          resourceId: "all-counties",    outcome: "success", ip: "41.90.12.88",   sessionId: "sess-u9v0", module: "M09", county: "National", beforeValue: null, afterValue: null, details: "Equity module county summary exported — 18 counties" },
+  { id: "ae-010", timestamp: "2024-01-28T14:00:00Z", actor: "Dr. Amina Odhiambo",    role: "national-admin",       action: "UPDATE",   resource: "users.status",                   resourceId: "u-025",           outcome: "success", ip: "196.200.148.22",sessionId: "sess-m1n2", module: "ADM", county: "National", beforeValue: "active", afterValue: "suspended", details: "User Emmanuel Ochieng status changed to suspended" },
+  { id: "ae-011", timestamp: "2024-01-28T11:00:00Z", actor: "Dr. Ruth Awino Odhiambo",role: "observer",            action: "VIEW",     resource: "executive.summary_report",       resourceId: "nat-2024-Q4",     outcome: "success", ip: "196.216.2.112", sessionId: "sess-q5r6", module: "M10", county: "National", beforeValue: null, afterValue: null, details: "KNBS external observer — aggregate summary view" },
+  { id: "ae-012", timestamp: "2024-01-27T10:00:00Z", actor: "James Kipchoge",         role: "national-admin",       action: "UPDATE",   resource: "config.threshold",               resourceId: "th-10",           outcome: "success", ip: "196.201.212.8", sessionId: "sess-c3d4", module: "ADM", county: "National", beforeValue: "1220", afterValue: "1420", details: "Primary capitation rate updated per FY2024/2025 budget" },
+  { id: "ae-013", timestamp: "2024-01-26T08:00:00Z", actor: "Hassan Ali Mohamed",     role: "county-officer",       action: "LOGIN",    resource: "auth.session",                   resourceId: "mfa-bypass",      outcome: "failed",  ip: "41.88.143.99",  sessionId: null,        module: "AUTH",county: "Mandera",  beforeValue: null, afterValue: null, details: "MFA bypass attempt detected — session blocked" },
+  { id: "ae-014", timestamp: "2024-01-25T11:00:00Z", actor: "Dr. Ruth Awino Odhiambo",role: "observer",            action: "EXPORT",   resource: "funding.aggregate_report",       resourceId: "nat-2024",        outcome: "success", ip: "196.216.2.112", sessionId: "sess-q5r6", module: "M05", county: "National", beforeValue: null, afterValue: null, details: "Aggregate funding data exported by KNBS observer" },
+  { id: "ae-015", timestamp: "2024-01-22T14:00:00Z", actor: "Dr. Amina Odhiambo",    role: "national-admin",       action: "APPROVE",  resource: "governance.issue",               resourceId: "gi-005",          outcome: "success", ip: "196.200.148.22",sessionId: "sess-m1n2", module: "ADM", county: "National", beforeValue: "open", afterValue: "resolved", details: "Governance issue gi-005 resolved and closed" },
+  { id: "ae-016", timestamp: "2024-01-20T09:00:00Z", actor: "Esther Waceke Njoroge",  role: "intelligence-analyst", action: "UPDATE",   resource: "config.threshold",               resourceId: "th-13",           outcome: "pending", ip: "196.201.214.5", sessionId: "sess-k9l0", module: "ADM", county: "National", beforeValue: "21", afterValue: "14", details: "SLA anomaly days update — pending approval" },
+  { id: "ae-017", timestamp: "2024-01-18T16:00:00Z", actor: "Dr. Amina Odhiambo",    role: "national-admin",       action: "EXPORT",   resource: "users.bulk_export",              resourceId: "all-users",       outcome: "success", ip: "196.200.148.22",sessionId: "sess-m1n2", module: "ADM", county: "National", beforeValue: null, afterValue: null, details: "Full user registry exported — 31 users" },
+  { id: "ae-018", timestamp: "2024-01-15T08:30:00Z", actor: "Dr. Samuel Waithaka",    role: "intelligence-analyst", action: "VIEW",     resource: "attrition.national_summary",     resourceId: "nat-2023",        outcome: "success", ip: "41.90.11.8",    sessionId: "sess-g7h8", module: "M02", county: "National", beforeValue: null, afterValue: null, details: "National attrition summary — 2023 full year" },
+  { id: "ae-019", timestamp: "2024-01-12T10:00:00Z", actor: "Jacinta Muthoni Kariuki",role: "data-entry",           action: "CREATE",   resource: "enrollment.bulk_upload",         resourceId: "Nairobi-jan24",   outcome: "success", ip: "41.90.64.55",   sessionId: "sess-o3p4", module: "M01", county: "Nairobi",  beforeValue: null, afterValue: null, details: "280 enrollment records bulk uploaded — Embakasi sub-county" },
+  { id: "ae-020", timestamp: "2024-01-10T14:00:00Z", actor: "Dr. Amina Odhiambo",    role: "national-admin",       action: "DELETE",   resource: "users.account",                  resourceId: "u-depr-09",       outcome: "success", ip: "196.200.148.22",sessionId: "sess-m1n2", module: "ADM", county: "National", beforeValue: "{status:deactivated}", afterValue: null, details: "Deactivated account permanently purged per retention policy" },
+];
+
+const AUDIT_ALERTS = [
+  { id: "aa-001", rule: "Excessive Export Volume",       actor: "George Mboya Akinyi",    event: "EXPORT", count: 4, window: "24h", severity: "medium", timestamp: "2024-01-28T16:00:00Z", status: "open",     detail: "4 exports in 24h — analyst role threshold is 3" },
+  { id: "aa-002", rule: "MFA Bypass Attempt",            actor: "Hassan Ali Mohamed",     event: "LOGIN",  count: 1, window: "1h",  severity: "critical",timestamp: "2024-01-26T08:00:00Z", status: "resolved", detail: "Session blocked — security team notified" },
+  { id: "aa-003", rule: "Suspended Account Login",       actor: "Peter Otieno Omollo",    event: "LOGIN",  count: 2, window: "48h", severity: "high",    timestamp: "2024-01-28T17:12:00Z", status: "open",     detail: "Suspended user attempting login from Kisumu ISP" },
+  { id: "aa-004", rule: "After-Hours Admin Action",      actor: "Esther Waceke Njoroge",  event: "UPDATE", count: 1, window: "1h",  severity: "low",     timestamp: "2024-01-29T04:15:00Z", status: "dismissed",detail: "Session expiry recorded during off-hours (02:15 EAT)" },
+  { id: "aa-005", rule: "Observer Data Export Anomaly",  actor: "Dr. Ruth Awino Odhiambo",event: "EXPORT", count: 2, window: "48h", severity: "medium",  timestamp: "2024-01-25T11:00:00Z", status: "open",     detail: "Observer role exported funding aggregate twice in 48h" },
+];
+
+const RETENTION_POLICIES = [
+  { id: "rp-01", logClass: "Authentication Events", retention: "7 years",   storage: "hot→cold after 1y", regulation: "Kenya Data Protection Act §20", status: "active" },
+  { id: "rp-02", logClass: "Data Access Events",    retention: "5 years",   storage: "hot→warm→cold", regulation: "Public Finance Management Act", status: "active" },
+  { id: "rp-03", logClass: "Financial Data Changes",retention: "10 years",  storage: "hot 1y, archive 9y", regulation: "Public Finance Management Act §96", status: "active" },
+  { id: "rp-04", logClass: "Config Changes",        retention: "7 years",   storage: "hot→cold after 2y", regulation: "Gov. Records Act", status: "active" },
+  { id: "rp-05", logClass: "System Events",         retention: "3 years",   storage: "hot 90d, warm 2.75y", regulation: "Internal Policy", status: "active" },
+  { id: "rp-06", logClass: "Workflow Approvals",    retention: "10 years",  storage: "hot 2y, archive 8y", regulation: "Anti-Corruption Act", status: "active" },
+];
+
+// Audit routes
+router.get("/audit/events", (req, res) => {
+  const { action, module: mod, actor, outcome } = req.query as Record<string, string>;
+  let events = [...AUDIT_EVENTS];
+  if (action && action !== "all") events = events.filter(e => e.action === action);
+  if (mod && mod !== "all") events = events.filter(e => e.module === mod);
+  if (actor) { const s = actor.toLowerCase(); events = events.filter(e => e.actor.toLowerCase().includes(s)); }
+  if (outcome && outcome !== "all") events = events.filter(e => e.outcome === outcome);
+  res.json(events.sort((a, b) => b.timestamp.localeCompare(a.timestamp)));
+});
+router.get("/audit/events/:id", (req, res) => {
+  const ev = AUDIT_EVENTS.find(e => e.id === req.params.id);
+  if (!ev) return res.status(404).json({ error: "Event not found" });
+  return res.json(ev);
+});
+router.get("/audit/alerts", (_req, res) => res.json(AUDIT_ALERTS));
+router.get("/audit/retention", (_req, res) => res.json(RETENTION_POLICIES));
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// M07 — COMPLIANCE & DATA PROTECTION
+// ═══════════════════════════════════════════════════════════════════════════════
+const incidentStatusStore: Record<string, string> = {};
+const dsrStatusStore: Record<string, string> = {};
+
+const DATA_INVENTORY = [
+  { id: "di-01", dataset: "NEMIS Learner Registry",        domain: "Enrollment", classification: "Sensitive/PII", fields: ["Full Name","DOB","National ID","Parent Contact","Special Needs"], masking: "NID masked, DOB partial", recordCount: 12840000, legalBasis: "Legal Obligation (Education Act 2013)", retentionYears: 25, lastReviewed: "2024-01-15" },
+  { id: "di-02", dataset: "TSC Teacher Payroll Register",   domain: "Teachers",   classification: "Sensitive/PII", fields: ["Full Name","National ID","Salary Grade","Bank Account","TSC No."], masking: "NID + Bank masked",    recordCount: 362500,   legalBasis: "Legal Obligation (TSC Act)", retentionYears: 15, lastReviewed: "2023-11-20" },
+  { id: "di-03", dataset: "Capitation Disbursement Records",domain: "Funding",    classification: "Internal/Restricted", fields: ["School NEMIS","County","Amount KES","Disbursement Date"], masking: "None — no direct PII", recordCount: 47320, legalBasis: "Public Finance Management Act", retentionYears: 10, lastReviewed: "2024-01-10" },
+  { id: "di-04", dataset: "KUCCPS Placement Outcomes",      domain: "Placement",  classification: "Internal/Restricted", fields: ["KCSE Index No.","Programme","Institution","County"], masking: "Index No. masked for observers", recordCount: 174000, legalBasis: "Legal Obligation (Universities Act)", retentionYears: 10, lastReviewed: "2024-01-05" },
+  { id: "di-05", dataset: "EMIS County Attendance",         domain: "Enrollment", classification: "Internal/Restricted", fields: ["School NEMIS","Grade","Attendance %","Teacher Count"], masking: "None — aggregate only", recordCount: 28400000, legalBasis: "Legal Obligation (Education Act 2013)", retentionYears: 7, lastReviewed: "2024-01-18" },
+  { id: "di-06", dataset: "Audit Event Log",                domain: "System",     classification: "Sensitive/PII", fields: ["Actor Name","IP Address","Action","Resource ID","Timestamp"], masking: "IP partially masked in exports", recordCount: 580000, legalBasis: "Government Records Act", retentionYears: 7, lastReviewed: "2024-01-29" },
+  { id: "di-07", dataset: "User Identity Registry",         domain: "Admin",      classification: "Sensitive/PII", fields: ["Full Name","Email","NID","Role","County","MFA Status"], masking: "NID masked, email partial for non-admin", recordCount: 31, legalBasis: "Legal Obligation (Cybersecurity Act)", retentionYears: 7, lastReviewed: "2024-01-29" },
+];
+
+const INCIDENTS: any[] = [
+  { id: "ic-001", title: "Unauthorized observer export of learner aggregate data",   severity: "high",     phase: "Resolved",   reportedBy: "Dr. Amina Odhiambo", reportedDate: "2024-01-25", dataset: "NEMIS Learner Registry", affectedRecords: 0, containedDate: "2024-01-25", notifiedDate: "2024-01-26", resolvedDate: "2024-01-27", description: "KNBS observer exported aggregate twice in 48h — investigation confirmed no PII exposed. Export rate rule added.", actionsTaken: ["Session reviewed", "Export logs verified", "Rate limit applied", "Observer briefed"] },
+  { id: "ic-002", title: "MFA bypass attempt on Mandera county-officer account",     severity: "critical", phase: "Contained",  reportedBy: "System (Automated)", reportedDate: "2024-01-26", dataset: "Auth System",             affectedRecords: 0, containedDate: "2024-01-26", notifiedDate: "2024-01-26", resolvedDate: null,           description: "Account hassan.ali.mohamed attempted to skip MFA step — session blocked by auth middleware.", actionsTaken: ["Session terminated", "Account flagged", "Security team notified", "DCI liaison alerted"] },
+  { id: "ic-003", title: "Stale TSC payroll data discrepancy — 4,820 ghost teachers",severity: "high",     phase: "Assessing",  reportedBy: "Dr. Samuel Waithaka",reportedDate: "2024-01-10", dataset: "TSC Teacher Payroll",     affectedRecords: 4820, containedDate: null, notifiedDate: "2024-01-12", resolvedDate: null,           description: "Ghost detection module identified 4,820 payroll teachers with no NEMIS institution match. Potential payroll fraud under assessment.", actionsTaken: ["Ghost flags raised", "TSC notified", "Steward assigned", "Finance Ministry alerted"] },
+  { id: "ic-004", title: "Delayed county data submission — EMIS Turkana gap",        severity: "medium",   phase: "Resolving",  reportedBy: "Roselyne Auma Ochieng",reportedDate:"2024-01-15",dataset: "EMIS County Attendance",  affectedRecords: 37, containedDate: null, notifiedDate: "2024-01-16", resolvedDate: null,           description: "37 Turkana sub-county attendance records missing from Dec 2023 submission window.", actionsTaken: ["County officer contacted", "Extension granted", "Escalated to PS office"] },
+];
+
+const SUBJECT_RIGHTS: any[] = [
+  { id: "dsr-001", type: "Access Request",       subject: "Agnes Wambui (Principal)", email: "a.wambui@kibera.school.ke", dataset: "NEMIS Learner Registry", submitted: "2024-01-20", slaDeadline: "2024-02-03", status: "in_progress", assignedTo: "Dr. Samuel Waithaka" },
+  { id: "dsr-002", type: "Correction Request",   subject: "Hassan Ali Mohamed",       email: "h.mohamed@mandera.education.go.ke", dataset: "User Identity Registry", submitted: "2024-01-24", slaDeadline: "2024-02-07", status: "pending",     assignedTo: null },
+  { id: "dsr-003", type: "Restriction Request",  subject: "Dorothy Wanjiku Mwangi",   email: "d.mwangi@kasarani.sc.education.go.ke", dataset: "Audit Event Log", submitted: "2024-01-15", slaDeadline: "2024-01-29", status: "completed",   assignedTo: "Dr. Amina Odhiambo" },
+];
+
+const COMPLIANCE_CONTROLS = [
+  { id: "cc-01", control: "Data Classification Coverage",     target: "100%",  current: "87%",  status: "amber", lastChecked: "2024-01-29" },
+  { id: "cc-02", control: "PII Masking — All Sensitive Fields",target: "100%", current: "94%",  status: "amber", lastChecked: "2024-01-29" },
+  { id: "cc-03", control: "Audit Log Coverage (critical paths)",target:"100%", current: "100%", status: "green", lastChecked: "2024-01-29" },
+  { id: "cc-04", control: "Open Incidents — Critical/High",    target: "0",    current: "2",    status: "red",   lastChecked: "2024-01-29" },
+  { id: "cc-05", control: "Data Subject Rights SLA (30d)",     target: "100%", current: "100%", status: "green", lastChecked: "2024-01-29" },
+  { id: "cc-06", control: "Retention Policy Coverage",         target: "100%", current: "100%", status: "green", lastChecked: "2024-01-29" },
+  { id: "cc-07", control: "MFA — National/Analyst Roles",      target: "100%", current: "83%",  status: "red",   lastChecked: "2024-01-29" },
+  { id: "cc-08", control: "Legal Basis — All Datasets",        target: "100%", current: "100%", status: "green", lastChecked: "2024-01-29" },
+];
+
+// Compliance routes
+router.get("/compliance/inventory", (_req, res) => res.json(DATA_INVENTORY));
+router.get("/compliance/incidents", (req, res) => {
+  const { severity, phase } = req.query as Record<string, string>;
+  let incs = INCIDENTS.map(i => ({ ...i, phase: incidentStatusStore[i.id] ?? i.phase }));
+  if (severity && severity !== "all") incs = incs.filter(i => i.severity === severity);
+  if (phase && phase !== "all") incs = incs.filter(i => i.phase === phase);
+  res.json(incs);
+});
+router.patch("/compliance/incidents/:id", (req, res) => {
+  const { phase } = req.body as { phase: string };
+  incidentStatusStore[req.params.id] = phase;
+  const inc = INCIDENTS.find(i => i.id === req.params.id);
+  res.json({ ...(inc ?? { id: req.params.id }), phase });
+});
+router.get("/compliance/subject-rights", (_req, res) => {
+  res.json(SUBJECT_RIGHTS.map(r => ({ ...r, status: dsrStatusStore[r.id] ?? r.status })));
+});
+router.patch("/compliance/subject-rights/:id", (req, res) => {
+  const { status } = req.body as { status: string };
+  dsrStatusStore[req.params.id] = status;
+  const r = SUBJECT_RIGHTS.find(r => r.id === req.params.id);
+  res.json({ ...(r ?? { id: req.params.id }), status });
+});
+router.get("/compliance/scorecard", (_req, res) => res.json(COMPLIANCE_CONTROLS));
+
 // ─── Auth logs ────────────────────────────────────────────────────────────────
 router.get("/auth-logs", (req, res) => {
   const { event, county } = req.query as Record<string, string>;

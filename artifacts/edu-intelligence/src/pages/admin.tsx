@@ -10,6 +10,9 @@ import {
   Table2, Filter, CircleDot, MinusCircle, Settings2,
   Sliders, ToggleLeft, ToggleRight, Server, History,
   RotateCcw, Globe, Save, ChevronRight, Cpu,
+  Fingerprint, Scale, FileCheck2, AlertCircle,
+  Download, BookOpen, Archive, Tag, Package, ShieldAlert,
+  ChevronUp, Layers, FileWarning,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useSection } from "@/hooks/use-section";
@@ -1456,6 +1459,743 @@ function SystemConfig() {
                 <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DATA GOVERNANCE & STEWARDSHIP — M05
+// ═══════════════════════════════════════════════════════════════════════════════
+function DataGovernance() {
+  const [inner, setInner] = React.useState("datasets");
+  const [certTarget, setCertTarget] = React.useState<string | null>(null);
+  const [issueTarget, setIssueTarget] = React.useState<string | null>(null);
+  const [issueNotes, setIssueNotes] = React.useState("");
+  const [newPhase, setNewPhase] = React.useState("resolved");
+
+  const qc = useQueryClient();
+
+  const { data: datasets = [] } = useQuery<any[]>({
+    queryKey: ["gov-datasets"],
+    queryFn: () => fetch(`${BASE}/api/admin/governance/datasets`).then(r => r.json()),
+  });
+  const { data: issues = [] } = useQuery<any[]>({
+    queryKey: ["gov-issues"],
+    queryFn: () => fetch(`${BASE}/api/admin/governance/issues`).then(r => r.json()),
+  });
+  const { data: policies = [] } = useQuery<any[]>({
+    queryKey: ["gov-policies"],
+    queryFn: () => fetch(`${BASE}/api/admin/governance/policies`).then(r => r.json()),
+  });
+
+  const certMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      fetch(`${BASE}/api/admin/governance/datasets/${id}/certification`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }).then(r => r.json()),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gov-datasets"] }); setCertTarget(null); },
+  });
+
+  const issueMut = useMutation({
+    mutationFn: ({ id, status, resolution }: { id: string; status: string; resolution: string }) =>
+      fetch(`${BASE}/api/admin/governance/issues/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, resolution }),
+      }).then(r => r.json()),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gov-issues"] }); setIssueTarget(null); setIssueNotes(""); },
+  });
+
+  const certColor = (c: string) =>
+    c === "certified" ? "text-green-400 border-green-700 bg-green-900/20"
+    : c === "provisional" ? "text-amber-400 border-amber-700 bg-amber-900/20"
+    : "text-slate-400 border-slate-600 bg-slate-800/40";
+
+  const sevColor = (s: string) =>
+    s === "critical" ? "text-red-400 bg-red-900/20 border-red-700"
+    : s === "high" ? "text-orange-400 bg-orange-900/20 border-orange-700"
+    : s === "medium" ? "text-amber-400 bg-amber-900/20 border-amber-700"
+    : "text-slate-300 bg-slate-800/40 border-slate-600";
+
+  const statusColor = (s: string) =>
+    s === "open" ? "text-red-400" : s === "in_progress" ? "text-amber-400" : s === "resolved" || s === "closed" ? "text-green-400" : "text-slate-400";
+
+  const QualityBar = ({ value, label }: { value: number; label: string }) => {
+    const color = value >= 90 ? "bg-green-500" : value >= 75 ? "bg-amber-500" : "bg-red-500";
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-slate-500 w-20 uppercase tracking-wide">{label}</span>
+        <div className="flex-1 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+          <div className={`h-full rounded-full ${color}`} style={{ width: `${value}%` }} />
+        </div>
+        <span className={`text-[10px] font-mono ${value >= 90 ? "text-green-400" : value >= 75 ? "text-amber-400" : "text-red-400"}`}>{value}%</span>
+      </div>
+    );
+  };
+
+  const innerTabs = [
+    { id: "datasets",  label: "Dataset Registry",  icon: Database },
+    { id: "issues",    label: "Issue Tracker",      icon: AlertCircle },
+    { id: "policies",  label: "Policies & Standards",icon: BookOpen },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1 bg-slate-900/60 border border-slate-700 rounded-lg p-1 w-fit">
+        {innerTabs.map(t => (
+          <button key={t.id} onClick={() => setInner(t.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${inner === t.id ? "bg-slate-700 text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
+            <t.icon className="w-3 h-3" />{t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* DATASET REGISTRY */}
+      {inner === "datasets" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-4 gap-3">
+            {(["certified","provisional","draft","all"] as const).map(cert => {
+              const count = cert === "all" ? datasets.length : datasets.filter((d: any) => d.certification === cert).length;
+              const label = cert === "all" ? "Total Datasets" : cert.charAt(0).toUpperCase() + cert.slice(1);
+              const col = cert === "certified" ? "text-green-400" : cert === "provisional" ? "text-amber-400" : cert === "draft" ? "text-slate-400" : "text-slate-200";
+              return (
+                <div key={cert} className="bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center">
+                  <div className={`text-2xl font-bold font-mono ${col}`}>{count}</div>
+                  <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{label}</div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="space-y-2">
+            {datasets.map((ds: any) => (
+              <div key={ds.id} className="bg-slate-800/40 border border-slate-700 rounded-lg p-4">
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Package className="w-4 h-4 text-slate-400" />
+                      <span className="text-sm font-semibold text-slate-100">{ds.label}</span>
+                      <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium uppercase tracking-wide ${certColor(ds.certification)}`}>{ds.certification}</span>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1"><Tag className="w-3 h-3" />{ds.source}</span>
+                      <span className="flex items-center gap-1"><Users className="w-3 h-3" />Owner: {ds.owner}</span>
+                      <span className="flex items-center gap-1"><UserCog className="w-3 h-3" />Steward: {ds.steward}</span>
+                      <span className="flex items-center gap-1"><Database className="w-3 h-3" />{ds.recordCount.toLocaleString()} records</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {certTarget === ds.id ? (
+                      <div className="flex items-center gap-1">
+                        {["draft","provisional","certified"].map(s => (
+                          <button key={s} onClick={() => certMut.mutate({ id: ds.id, status: s })}
+                            className={`text-[10px] px-2 py-1 rounded border font-medium ${certColor(s)}`}>{s}</button>
+                        ))}
+                        <button onClick={() => setCertTarget(null)} className="text-slate-400 hover:text-slate-200"><X className="w-3 h-3" /></button>
+                      </div>
+                    ) : (
+                      <button onClick={() => setCertTarget(ds.id)}
+                        className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-200 border border-slate-600 rounded px-2 py-1">
+                        <FileCheck2 className="w-3 h-3" />Certify
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+                  <QualityBar value={ds.quality.completeness} label="Completeness" />
+                  <QualityBar value={ds.quality.accuracy} label="Accuracy" />
+                  <QualityBar value={ds.quality.consistency} label="Consistency" />
+                  <QualityBar value={ds.quality.timeliness} label="Timeliness" />
+                </div>
+                <div className="flex items-center gap-3 mt-2 text-[10px] text-slate-600">
+                  {ds.lastCertified && <span>Certified: {ds.lastCertified}</span>}
+                  <span>Last sync: {new Date(ds.lastSync).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ISSUE TRACKER */}
+      {inner === "issues" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { label: "Open", value: issues.filter((i: any) => i.status === "open").length, color: "text-red-400" },
+              { label: "In Progress", value: issues.filter((i: any) => i.status === "in_progress").length, color: "text-amber-400" },
+              { label: "Resolved", value: issues.filter((i: any) => i.status === "resolved").length, color: "text-green-400" },
+              { label: "Critical/High", value: issues.filter((i: any) => ["critical","high"].includes(i.severity)).length, color: "text-red-300" },
+            ].map(s => (
+              <div key={s.label} className="bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center">
+                <div className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2">
+            {issues.map((issue: any) => (
+              <div key={issue.id} className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 space-y-2">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-2 flex-1">
+                    <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium uppercase tracking-wide mt-0.5 ${sevColor(issue.severity)}`}>{issue.severity}</span>
+                    <div>
+                      <p className="text-sm text-slate-100 font-medium">{issue.title}</p>
+                      <div className="flex items-center gap-3 mt-0.5 text-[10px] text-slate-500">
+                        <span>{issue.dataset}</span>
+                        <span>Dimension: {issue.dimension}</span>
+                        <span>Steward: {issue.steward}</span>
+                        <span>SLA: {issue.slaDeadline}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 ml-4">
+                    <span className={`text-[10px] font-medium uppercase ${statusColor(issue.status)}`}>{issue.status.replace("_"," ")}</span>
+                    {issue.status !== "resolved" && issue.status !== "closed" && issueTarget !== issue.id && (
+                      <button onClick={() => setIssueTarget(issue.id)}
+                        className="text-[10px] border border-slate-600 text-slate-400 hover:text-slate-200 rounded px-2 py-1">Update</button>
+                    )}
+                  </div>
+                </div>
+                {issue.resolution && (
+                  <p className="text-[11px] text-green-400/80 bg-green-900/10 border border-green-900/40 rounded px-2 py-1">Resolution: {issue.resolution}</p>
+                )}
+                {issueTarget === issue.id && (
+                  <div className="border-t border-slate-700 pt-2 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <select value={newPhase} onChange={e => setNewPhase(e.target.value)}
+                        className="bg-slate-900 border border-slate-600 text-slate-200 text-xs rounded px-2 py-1">
+                        <option value="in_progress">In Progress</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </div>
+                    <textarea value={issueNotes} onChange={e => setIssueNotes(e.target.value)}
+                      placeholder="Resolution notes (required)"
+                      className="w-full bg-slate-900 border border-slate-600 text-slate-200 text-xs rounded px-2 py-1.5 h-16 resize-none" />
+                    <div className="flex gap-2">
+                      <button onClick={() => issueMut.mutate({ id: issue.id, status: newPhase, resolution: issueNotes })}
+                        disabled={!issueNotes.trim()}
+                        className="text-[10px] bg-green-800 hover:bg-green-700 text-green-100 px-3 py-1 rounded disabled:opacity-40">Save</button>
+                      <button onClick={() => { setIssueTarget(null); setIssueNotes(""); }}
+                        className="text-[10px] border border-slate-600 text-slate-400 hover:text-slate-200 px-3 py-1 rounded">Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* POLICIES */}
+      {inner === "policies" && (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500">Governance policies, naming conventions, quality SLAs, and schema standards. Policy changes require approval and are version-controlled.</p>
+          {policies.map((p: any) => {
+            const categoryColor: Record<string, string> = { Naming: "text-blue-400 bg-blue-900/20 border-blue-800", Quality: "text-green-400 bg-green-900/20 border-green-800", Certification: "text-amber-400 bg-amber-900/20 border-amber-800", Workflow: "text-purple-400 bg-purple-900/20 border-purple-800", Schema: "text-orange-400 bg-orange-900/20 border-orange-800" };
+            const cc = categoryColor[p.category] ?? "text-slate-400 bg-slate-800/40 border-slate-600";
+            return (
+              <div key={p.id} className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 flex items-start gap-3">
+                <BookOpen className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-slate-100">{p.title}</span>
+                    <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium ${cc}`}>{p.category}</span>
+                    <span className="text-[10px] text-slate-500">v{p.version}</span>
+                    <span className={`text-[10px] font-medium ${p.status === "active" ? "text-green-400" : "text-amber-400"}`}>{p.status}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">{p.summary}</p>
+                  <div className="text-[10px] text-slate-600 mt-1">Owner: {p.owner} · Last reviewed: {p.lastReviewed}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// AUDIT LOGGING & ACTIVITY TRACKING — M06
+// ═══════════════════════════════════════════════════════════════════════════════
+function AuditLog() {
+  const [inner, setInner] = React.useState("events");
+  const [actionFilter, setActionFilter] = React.useState("all");
+  const [moduleFilter, setModuleFilter] = React.useState("all");
+  const [outcomeFilter, setOutcomeFilter] = React.useState("all");
+  const [expanded, setExpanded] = React.useState<string | null>(null);
+
+  const { data: events = [] } = useQuery<any[]>({
+    queryKey: ["audit-events", actionFilter, moduleFilter, outcomeFilter],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (actionFilter !== "all") params.set("action", actionFilter);
+      if (moduleFilter !== "all") params.set("module", moduleFilter);
+      if (outcomeFilter !== "all") params.set("outcome", outcomeFilter);
+      return fetch(`${BASE}/api/admin/audit/events?${params}`).then(r => r.json());
+    },
+  });
+  const { data: alerts = [] } = useQuery<any[]>({
+    queryKey: ["audit-alerts"],
+    queryFn: () => fetch(`${BASE}/api/admin/audit/alerts`).then(r => r.json()),
+  });
+  const { data: retention = [] } = useQuery<any[]>({
+    queryKey: ["audit-retention"],
+    queryFn: () => fetch(`${BASE}/api/admin/audit/retention`).then(r => r.json()),
+  });
+
+  const actionBadge = (a: string) => {
+    const map: Record<string, string> = {
+      VIEW: "text-blue-400 bg-blue-900/20 border-blue-800",
+      EXPORT: "text-purple-400 bg-purple-900/20 border-purple-800",
+      UPDATE: "text-amber-400 bg-amber-900/20 border-amber-800",
+      CREATE: "text-green-400 bg-green-900/20 border-green-800",
+      DELETE: "text-red-400 bg-red-900/20 border-red-800",
+      LOGIN: "text-slate-300 bg-slate-700/40 border-slate-600",
+      APPROVE: "text-emerald-400 bg-emerald-900/20 border-emerald-800",
+    };
+    return map[a] ?? "text-slate-400 bg-slate-800/40 border-slate-600";
+  };
+
+  const outcomeBadge = (o: string) =>
+    o === "success" ? "text-green-400" : o === "denied" || o === "failed" ? "text-red-400" : "text-amber-400";
+
+  const alertSev = (s: string) =>
+    s === "critical" ? "border-red-700 bg-red-900/10 text-red-400"
+    : s === "high" ? "border-orange-700 bg-orange-900/10 text-orange-400"
+    : s === "medium" ? "border-amber-700 bg-amber-900/10 text-amber-400"
+    : "border-slate-600 bg-slate-800/40 text-slate-400";
+
+  const innerTabs = [
+    { id: "events",    label: "Event Log",       icon: Activity },
+    { id: "alerts",    label: "Anomaly Alerts",  icon: ShieldAlert },
+    { id: "retention", label: "Retention Policies",icon: Archive },
+  ];
+
+  const allModules = Array.from(new Set((events as any[]).map((e: any) => e.module)));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1 bg-slate-900/60 border border-slate-700 rounded-lg p-1 w-fit">
+        {innerTabs.map(t => (
+          <button key={t.id} onClick={() => setInner(t.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${inner === t.id ? "bg-slate-700 text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
+            <t.icon className="w-3 h-3" />{t.label}
+            {t.id === "alerts" && (alerts as any[]).filter((a: any) => a.status === "open").length > 0 && (
+              <span className="ml-0.5 bg-red-700 text-red-100 text-[9px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                {(alerts as any[]).filter((a: any) => a.status === "open").length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* EVENT LOG */}
+      {inner === "events" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { label: "Total Events", value: events.length, color: "text-slate-200" },
+              { label: "Exports", value: (events as any[]).filter((e: any) => e.action === "EXPORT").length, color: "text-purple-400" },
+              { label: "Denied / Failed", value: (events as any[]).filter((e: any) => ["denied","failed"].includes(e.outcome)).length, color: "text-red-400" },
+              { label: "Config Changes", value: (events as any[]).filter((e: any) => e.module === "ADM" && e.action === "UPDATE").length, color: "text-amber-400" },
+            ].map(s => (
+              <div key={s.label} className="bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center">
+                <div className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Filters */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <Filter className="w-3.5 h-3.5 text-slate-500" />
+            {[
+              { label: "Action", value: actionFilter, set: setActionFilter, options: ["all","VIEW","EXPORT","UPDATE","CREATE","DELETE","LOGIN","APPROVE"] },
+              { label: "Module", value: moduleFilter, set: setModuleFilter, options: ["all",...allModules] },
+              { label: "Outcome", value: outcomeFilter, set: setOutcomeFilter, options: ["all","success","denied","failed","pending"] },
+            ].map(f => (
+              <select key={f.label} value={f.value} onChange={e => f.set(e.target.value)}
+                className="bg-slate-900 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1">
+                {f.options.map(o => <option key={o} value={o}>{f.label}: {o}</option>)}
+              </select>
+            ))}
+          </div>
+
+          <div className="space-y-1">
+            {events.map((ev: any) => (
+              <div key={ev.id}>
+                <div
+                  onClick={() => setExpanded(expanded === ev.id ? null : ev.id)}
+                  className="flex items-center gap-3 bg-slate-800/40 border border-slate-700 rounded-lg px-3 py-2 cursor-pointer hover:bg-slate-800/70 transition-colors">
+                  <span className="text-[10px] text-slate-600 font-mono w-32 shrink-0">{new Date(ev.timestamp).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit"})}</span>
+                  <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium uppercase w-14 text-center shrink-0 ${actionBadge(ev.action)}`}>{ev.action}</span>
+                  <span className="text-xs text-slate-200 font-medium flex-1 truncate">{ev.actor}</span>
+                  <span className="text-[10px] text-slate-500 truncate max-w-[200px] hidden lg:block">{ev.resource}</span>
+                  <span className="text-[10px] text-slate-600 w-10 text-center shrink-0">{ev.module}</span>
+                  <span className={`text-[10px] font-medium w-14 text-right shrink-0 ${outcomeBadge(ev.outcome)}`}>{ev.outcome}</span>
+                  {expanded === ev.id ? <ChevronUp className="w-3 h-3 text-slate-500" /> : <ChevronRight className="w-3 h-3 text-slate-500" />}
+                </div>
+                {expanded === ev.id && (
+                  <div className="bg-slate-900/60 border border-slate-700 border-t-0 rounded-b-lg px-4 py-3 space-y-1.5 -mt-0.5">
+                    <div className="grid grid-cols-2 gap-x-6 text-[11px]">
+                      <div><span className="text-slate-500">Event ID:</span> <span className="text-slate-300 font-mono">{ev.id}</span></div>
+                      <div><span className="text-slate-500">Session:</span> <span className="text-slate-300 font-mono">{ev.sessionId ?? "—"}</span></div>
+                      <div><span className="text-slate-500">Role:</span> <span className="text-slate-300">{ev.role}</span></div>
+                      <div><span className="text-slate-500">IP Address:</span> <span className="text-slate-300 font-mono">{ev.ip}</span></div>
+                      <div><span className="text-slate-500">Resource ID:</span> <span className="text-slate-300 font-mono">{ev.resourceId}</span></div>
+                      <div><span className="text-slate-500">County:</span> <span className="text-slate-300">{ev.county}</span></div>
+                      {ev.beforeValue && <div><span className="text-slate-500">Before:</span> <span className="text-red-400 font-mono">{ev.beforeValue}</span></div>}
+                      {ev.afterValue && <div><span className="text-slate-500">After:</span> <span className="text-green-400 font-mono">{ev.afterValue}</span></div>}
+                    </div>
+                    <p className="text-[11px] text-slate-400 pt-1 border-t border-slate-800">{ev.details}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ANOMALY ALERTS */}
+      {inner === "alerts" && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500">System-detected suspicious patterns — excessive exports, auth anomalies, after-hours privileged actions, and repeated access denials.</p>
+          <div className="space-y-2">
+            {(alerts as any[]).map((al: any) => (
+              <div key={al.id} className={`border rounded-lg p-4 space-y-1.5 ${alertSev(al.severity)}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4" />
+                    <span className="text-sm font-semibold">{al.rule}</span>
+                    <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium uppercase ${alertSev(al.severity)}`}>{al.severity}</span>
+                  </div>
+                  <span className={`text-[10px] font-medium uppercase ${al.status === "resolved" ? "text-green-400" : al.status === "dismissed" ? "text-slate-500" : "text-red-400"}`}>{al.status}</span>
+                </div>
+                <p className="text-[11px] opacity-80">{al.detail}</p>
+                <div className="flex items-center gap-4 text-[10px] opacity-60">
+                  <span>Actor: {al.actor}</span>
+                  <span>Event: {al.event}</span>
+                  <span>Count: {al.count} in {al.window}</span>
+                  <span>{new Date(al.timestamp).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* RETENTION POLICIES */}
+      {inner === "retention" && (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500">Configurable retention schedules by log class. Tiered storage: hot (queryable) → warm (compressed) → cold (archived). Governed by applicable Kenyan legislation.</p>
+          <div className="rounded-lg border border-slate-700 overflow-hidden">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-800/80">
+                <tr>{["Log Class","Retention","Storage Tiers","Legal Basis","Status"].map(h => (
+                  <th key={h} className="text-left text-[10px] uppercase tracking-wide text-slate-500 px-3 py-2 font-medium">{h}</th>
+                ))}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {(retention as any[]).map((r: any) => (
+                  <tr key={r.id} className="hover:bg-slate-800/30">
+                    <td className="px-3 py-2.5 text-slate-200 font-medium">{r.logClass}</td>
+                    <td className="px-3 py-2.5 text-amber-400 font-mono font-semibold">{r.retention}</td>
+                    <td className="px-3 py-2.5 text-slate-400">{r.storage}</td>
+                    <td className="px-3 py-2.5 text-slate-500 text-[10px]">{r.regulation}</td>
+                    <td className="px-3 py-2.5"><span className="text-green-400 text-[10px] font-medium uppercase">{r.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// COMPLIANCE & DATA PROTECTION — M07
+// ═══════════════════════════════════════════════════════════════════════════════
+function ComplianceModule() {
+  const [inner, setInner] = React.useState("scorecard");
+  const [incidentTarget, setIncidentTarget] = React.useState<string | null>(null);
+  const [dsrTarget, setDsrTarget] = React.useState<string | null>(null);
+
+  const qc = useQueryClient();
+
+  const { data: scorecard = [] } = useQuery<any[]>({
+    queryKey: ["compliance-scorecard"],
+    queryFn: () => fetch(`${BASE}/api/admin/compliance/scorecard`).then(r => r.json()),
+  });
+  const { data: inventory = [] } = useQuery<any[]>({
+    queryKey: ["compliance-inventory"],
+    queryFn: () => fetch(`${BASE}/api/admin/compliance/inventory`).then(r => r.json()),
+  });
+  const { data: incidents = [] } = useQuery<any[]>({
+    queryKey: ["compliance-incidents"],
+    queryFn: () => fetch(`${BASE}/api/admin/compliance/incidents`).then(r => r.json()),
+  });
+  const { data: dsrList = [] } = useQuery<any[]>({
+    queryKey: ["compliance-dsr"],
+    queryFn: () => fetch(`${BASE}/api/admin/compliance/subject-rights`).then(r => r.json()),
+  });
+
+  const incidentMut = useMutation({
+    mutationFn: ({ id, phase }: { id: string; phase: string }) =>
+      fetch(`${BASE}/api/admin/compliance/incidents/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phase }),
+      }).then(r => r.json()),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["compliance-incidents"] }); setIncidentTarget(null); },
+  });
+  const dsrMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      fetch(`${BASE}/api/admin/compliance/subject-rights/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }).then(r => r.json()),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["compliance-dsr"] }); setDsrTarget(null); },
+  });
+
+  const ragColor = (s: string) =>
+    s === "green" ? "text-green-400 border-green-700 bg-green-900/10"
+    : s === "amber" ? "text-amber-400 border-amber-700 bg-amber-900/10"
+    : "text-red-400 border-red-700 bg-red-900/10";
+
+  const classColor = (c: string) =>
+    c === "Sensitive/PII" ? "text-red-400 bg-red-900/20 border-red-800"
+    : c === "Internal/Restricted" ? "text-amber-400 bg-amber-900/20 border-amber-800"
+    : "text-green-400 bg-green-900/20 border-green-800";
+
+  const phaseBadge = (p: string) => {
+    const map: Record<string, string> = {
+      Assessing: "text-amber-400 bg-amber-900/20 border-amber-800",
+      Contained: "text-blue-400 bg-blue-900/20 border-blue-800",
+      Resolving: "text-purple-400 bg-purple-900/20 border-purple-800",
+      Resolved: "text-green-400 bg-green-900/20 border-green-800",
+      Closed: "text-slate-400 bg-slate-800/40 border-slate-600",
+    };
+    return map[p] ?? "text-slate-400 bg-slate-800/40 border-slate-600";
+  };
+
+  const sevColor = (s: string) =>
+    s === "critical" ? "text-red-400 bg-red-900/20 border-red-700"
+    : s === "high" ? "text-orange-400 bg-orange-900/20 border-orange-700"
+    : "text-amber-400 bg-amber-900/20 border-amber-700";
+
+  const innerTabs = [
+    { id: "scorecard", label: "Compliance Scorecard", icon: Scale },
+    { id: "inventory", label: "Data Inventory",       icon: Layers },
+    { id: "incidents", label: "Incident Tracker",     icon: FileWarning },
+    { id: "dsr",       label: "Subject Rights",       icon: Fingerprint },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1 bg-slate-900/60 border border-slate-700 rounded-lg p-1 w-fit flex-wrap">
+        {innerTabs.map(t => (
+          <button key={t.id} onClick={() => setInner(t.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${inner === t.id ? "bg-slate-700 text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
+            <t.icon className="w-3 h-3" />{t.label}
+            {t.id === "incidents" && (incidents as any[]).filter((i: any) => !["Resolved","Closed"].includes(i.phase)).length > 0 && (
+              <span className="ml-0.5 bg-red-700 text-red-100 text-[9px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                {(incidents as any[]).filter((i: any) => !["Resolved","Closed"].includes(i.phase)).length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* SCORECARD */}
+      {inner === "scorecard" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: "Green Controls", value: (scorecard as any[]).filter((c: any) => c.status === "green").length, color: "text-green-400" },
+              { label: "At Risk (Amber)", value: (scorecard as any[]).filter((c: any) => c.status === "amber").length, color: "text-amber-400" },
+              { label: "Failing (Red)", value: (scorecard as any[]).filter((c: any) => c.status === "red").length, color: "text-red-400" },
+            ].map(s => (
+              <div key={s.label} className="bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center">
+                <div className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">Compliance controls assessed against Kenya Data Protection Act 2019, Public Finance Management Act, and internal Ministry policies. Last checked: 29 Jan 2024.</p>
+          <div className="space-y-2">
+            {(scorecard as any[]).map((ctrl: any) => (
+              <div key={ctrl.id} className={`border rounded-lg p-3 flex items-center gap-3 ${ragColor(ctrl.status)}`}>
+                <div className={`w-2 h-2 rounded-full shrink-0 ${ctrl.status === "green" ? "bg-green-400" : ctrl.status === "amber" ? "bg-amber-400" : "bg-red-400"}`} />
+                <div className="flex-1">
+                  <span className="text-sm font-medium">{ctrl.control}</span>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-xs font-mono font-bold">{ctrl.current}</div>
+                  <div className="text-[10px] opacity-60">target: {ctrl.target}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* DATA INVENTORY */}
+      {inner === "inventory" && (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500">Complete data classification registry — all datasets tagged by sensitivity, PII fields identified, masking rules documented, legal basis recorded.</p>
+          <div className="space-y-2">
+            {(inventory as any[]).map((item: any) => (
+              <div key={item.id} className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 space-y-2">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Layers className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span className="text-sm font-semibold text-slate-100">{item.dataset}</span>
+                      <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium ${classColor(item.classification)}`}>{item.classification}</span>
+                      <span className="text-[10px] text-slate-500">{item.domain}</span>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-500">
+                      <span>{item.recordCount.toLocaleString()} records</span>
+                      <span>Retention: {item.retentionYears}y</span>
+                      <span>Last reviewed: {item.lastReviewed}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-x-6 text-[11px]">
+                  <div><span className="text-slate-500">PII Fields: </span><span className="text-red-300">{item.fields.join(", ")}</span></div>
+                  <div><span className="text-slate-500">Masking: </span><span className="text-amber-300">{item.masking}</span></div>
+                  <div className="col-span-2"><span className="text-slate-500">Legal Basis: </span><span className="text-slate-300">{item.legalBasis}</span></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* INCIDENTS */}
+      {inner === "incidents" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { label: "Total Incidents", value: incidents.length, color: "text-slate-200" },
+              { label: "Critical/High", value: (incidents as any[]).filter((i: any) => ["critical","high"].includes(i.severity)).length, color: "text-red-400" },
+              { label: "Active", value: (incidents as any[]).filter((i: any) => !["Resolved","Closed"].includes(i.phase)).length, color: "text-amber-400" },
+              { label: "Resolved", value: (incidents as any[]).filter((i: any) => ["Resolved","Closed"].includes(i.phase)).length, color: "text-green-400" },
+            ].map(s => (
+              <div key={s.label} className="bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center">
+                <div className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-3">
+            {(incidents as any[]).map((inc: any) => (
+              <div key={inc.id} className="bg-slate-800/40 border border-slate-700 rounded-lg p-4 space-y-3">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-2 flex-1">
+                    <FileWarning className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-slate-100">{inc.title}</span>
+                        <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium ${sevColor(inc.severity)}`}>{inc.severity}</span>
+                        <span className={`text-[10px] border rounded px-1.5 py-0.5 font-medium ${phaseBadge(inc.phase)}`}>{inc.phase}</span>
+                      </div>
+                      <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-500">
+                        <span>Reported: {inc.reportedDate} by {inc.reportedBy}</span>
+                        {inc.affectedRecords > 0 && <span className="text-red-400">Affected records: {inc.affectedRecords.toLocaleString()}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  {!["Resolved","Closed"].includes(inc.phase) && incidentTarget !== inc.id && (
+                    <button onClick={() => setIncidentTarget(inc.id)}
+                      className="text-[10px] border border-slate-600 text-slate-400 hover:text-slate-200 rounded px-2 py-1 ml-3">Advance Phase</button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-400">{inc.description}</p>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {inc.actionsTaken.map((a: string, i: number) => (
+                    <span key={i} className="text-[10px] bg-slate-700/50 border border-slate-600 rounded px-2 py-0.5 text-slate-300 flex items-center gap-1">
+                      <Check className="w-3 h-3 text-green-400" />{a}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-4 text-[10px] text-slate-600">
+                  {inc.containedDate && <span>Contained: {inc.containedDate}</span>}
+                  {inc.notifiedDate && <span>Notified: {inc.notifiedDate}</span>}
+                  {inc.resolvedDate && <span>Resolved: {inc.resolvedDate}</span>}
+                </div>
+
+                {incidentTarget === inc.id && (
+                  <div className="border-t border-slate-700 pt-2 flex items-center gap-2">
+                    {["Assessing","Contained","Resolving","Resolved","Closed"].filter(p => p !== inc.phase).map(p => (
+                      <button key={p} onClick={() => incidentMut.mutate({ id: inc.id, phase: p })}
+                        className={`text-[10px] border rounded px-2 py-1 font-medium ${phaseBadge(p)}`}>{p}</button>
+                    ))}
+                    <button onClick={() => setIncidentTarget(null)} className="text-[10px] border border-slate-600 text-slate-400 rounded px-2 py-1">Cancel</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* DATA SUBJECT RIGHTS */}
+      {inner === "dsr" && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500">Data subject rights requests — Access, Correction, and Restriction — managed under Kenya Data Protection Act 2019, §26–32. 30-day SLA applies.</p>
+          <div className="space-y-2">
+            {(dsrList as any[]).map((dsr: any) => {
+              const statusColor = dsr.status === "completed" ? "text-green-400" : dsr.status === "in_progress" ? "text-amber-400" : "text-red-400";
+              const overdue = dsr.status !== "completed" && new Date(dsr.slaDeadline) < new Date();
+              return (
+                <div key={dsr.id} className="bg-slate-800/40 border border-slate-700 rounded-lg p-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Fingerprint className="w-4 h-4 text-slate-400 shrink-0" />
+                        <span className="text-sm font-semibold text-slate-100">{dsr.type}</span>
+                        <span className={`text-[10px] font-medium uppercase ${statusColor}`}>{dsr.status.replace("_"," ")}</span>
+                        {overdue && <span className="text-[10px] text-red-400 font-medium border border-red-700 rounded px-1.5 py-0.5">SLA BREACHED</span>}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        <span className="font-medium text-slate-300">{dsr.subject}</span>
+                        <span className="text-slate-600 mx-1">·</span>
+                        <span>{dsr.email}</span>
+                      </div>
+                      <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-500">
+                        <span>Dataset: {dsr.dataset}</span>
+                        <span>Submitted: {dsr.submitted}</span>
+                        <span className={overdue ? "text-red-400" : ""}>SLA: {dsr.slaDeadline}</span>
+                        {dsr.assignedTo && <span>Assigned: {dsr.assignedTo}</span>}
+                      </div>
+                    </div>
+                    {dsr.status !== "completed" && dsrTarget !== dsr.id && (
+                      <button onClick={() => setDsrTarget(dsr.id)}
+                        className="text-[10px] border border-slate-600 text-slate-400 hover:text-slate-200 rounded px-2 py-1 ml-3">Update</button>
+                    )}
+                  </div>
+                  {dsrTarget === dsr.id && (
+                    <div className="border-t border-slate-700 pt-2 mt-2 flex items-center gap-2">
+                      {["in_progress","completed"].filter(s => s !== dsr.status).map(s => (
+                        <button key={s} onClick={() => dsrMut.mutate({ id: dsr.id, status: s })}
+                          className="text-[10px] bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded px-3 py-1">{s.replace("_"," ")}</button>
+                      ))}
+                      <button onClick={() => setDsrTarget(null)} className="text-[10px] border border-slate-600 text-slate-400 rounded px-2 py-1">Cancel</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
