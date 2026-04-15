@@ -184,8 +184,65 @@ function UtilizationTable({ data, loading, onFlag }: {
   );
 }
 
-// ─── Component ───────────────────────────────────────────────────────────────
-const EMPTY_FORM = { name: "", description: "", category: "Infrastructure", scope: "National", timeline: "12 months", estimatedCost: "", newClassrooms: 0, teachersRedeployed: 0, enrollmentGrowthPct: 0 };
+// ─── Builder config ───────────────────────────────────────────────────────────
+const INTERVENTIONS = [
+  {
+    id: "classroom-build", label: "Classroom Construction", icon: "building",
+    description: "Build new classrooms to relieve overcrowding and reduce capacity utilization",
+    category: "Infrastructure",
+    scales: [
+      { id: "50",   label: "50 Classrooms",     classrooms: 50,   costM: 125  },
+      { id: "100",  label: "100 Classrooms",    classrooms: 100,  costM: 250  },
+      { id: "200",  label: "200 Classrooms",    classrooms: 200,  costM: 500  },
+      { id: "500",  label: "500 Classrooms",    classrooms: 500,  costM: 1250 },
+      { id: "1000", label: "1,000 Classrooms",  classrooms: 1000, costM: 2500 },
+    ],
+  },
+  {
+    id: "teacher-redeployment", label: "Teacher Redeployment", icon: "users",
+    description: "Redeploy TSC teachers from surplus counties to high-vacancy areas with hardship allowances",
+    category: "Teacher Redeployment",
+    scales: [
+      { id: "100",  label: "100 Teachers",    teachers: 100  },
+      { id: "200",  label: "200 Teachers",    teachers: 200  },
+      { id: "500",  label: "500 Teachers",    teachers: 500  },
+      { id: "1000", label: "1,000 Teachers",  teachers: 1000 },
+      { id: "2500", label: "2,500 Teachers",  teachers: 2500 },
+    ],
+  },
+  {
+    id: "enrollment-growth", label: "Enrollment Growth Management", icon: "trending-down",
+    description: "NEMIS verification-gated enrollment growth management to stabilise capacity pressure",
+    category: "Enrollment Projection",
+    scales: [
+      { id: "5",  label: "5% Growth Rate",   pct: 5  },
+      { id: "8",  label: "8% Growth Rate",   pct: 8  },
+      { id: "10", label: "10% Growth Rate",  pct: 10 },
+      { id: "12", label: "12% Growth Rate",  pct: 12 },
+      { id: "15", label: "15% Growth Rate",  pct: 15 },
+    ],
+  },
+];
+
+const REGIONS = [
+  { id: "National",      label: "National (All Counties)" },
+  { id: "Nairobi",       label: "Nairobi County" },
+  { id: "Mombasa",       label: "Mombasa County" },
+  { id: "Kisumu",        label: "Kisumu County" },
+  { id: "Nakuru",        label: "Nakuru County" },
+  { id: "ASAL Counties", label: "All ASAL Counties (7)" },
+  { id: "Turkana",       label: "Turkana County" },
+  { id: "Mandera",       label: "Mandera County" },
+  { id: "Wajir",         label: "Wajir County" },
+  { id: "Garissa",       label: "Garissa County" },
+];
+
+const TIMELINES = [
+  { id: "6 months",  label: "6 Months",  years: 0.5 },
+  { id: "12 months", label: "1 Year",    years: 1.0 },
+  { id: "18 months", label: "18 Months", years: 1.5 },
+  { id: "24 months", label: "2 Years",   years: 2.0 },
+];
 
 export default function Capacity() {
   const [section, setSection] = useSection("overview");
@@ -199,7 +256,11 @@ export default function Capacity() {
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
   const [showBuilder, setShowBuilder] = useState(false);
   const [builderLoading, setBuilderLoading] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
+  // Builder selections
+  const [builderIntervention, setBuilderIntervention] = useState("classroom-build");
+  const [builderScope, setBuilderScope] = useState("National");
+  const [builderScale, setBuilderScale] = useState("200");
+  const [builderTimeline, setBuilderTimeline] = useState("12 months");
 
   const { data: stats, isLoading: loadingStats } = useQuery<CapacityStats>({
     queryKey: ["capacity-stats"],
@@ -260,15 +321,42 @@ export default function Capacity() {
   };
 
   const createScenario = async () => {
-    if (!form.name.trim()) return;
     setBuilderLoading(true);
     try {
+      const intervention = INTERVENTIONS.find(i => i.id === builderIntervention)!;
+      const scale = intervention.scales.find(s => s.id === builderScale) ?? intervention.scales[0];
+      const timeline = TIMELINES.find(t => t.id === builderTimeline) ?? TIMELINES[1];
+      // Derive parameters
+      const classrooms = (scale as any).classrooms ?? 0;
+      const teachers   = (scale as any).teachers   ?? 0;
+      const pct        = (scale as any).pct         ?? 0;
+      const costMStr = classrooms > 0
+        ? (classrooms * 2_500_000 >= 1e9 ? `KES ${(classrooms * 2_500_000 / 1e9).toFixed(2)}B` : `KES ${(classrooms * 2_500_000 / 1e6).toFixed(0)}M`)
+        : teachers > 0
+        ? `KES ${(teachers * 280_000 * timeline.years / 1e6).toFixed(0)}M/yr`
+        : `KES ${pct * 12}M`;
+      const name =
+        classrooms > 0 ? `${scale.label} — ${builderScope}` :
+        teachers   > 0 ? `${scale.label} Redeployment — ${builderScope}` :
+                         `${scale.label} Enrollment Growth — ${builderScope}`;
+      const description =
+        classrooms > 0 ? `Construct ${scale.label} in ${builderScope} to relieve overcrowding and reduce capacity utilization pressure.` :
+        teachers   > 0 ? `Redeploy ${scale.label} TSC teachers to high-vacancy areas of ${builderScope} with hardship allowances.` :
+                         `NEMIS-gated ${scale.label} management in ${builderScope} — stabilise capacity pressure over ${timeline.label}.`;
       await fetch(`${BASE}/api/capacity/scenarios`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          name, description,
+          category: intervention.category,
+          scope: builderScope,
+          timeline: builderTimeline,
+          estimatedCost: costMStr,
+          newClassrooms: classrooms,
+          teachersRedeployed: teachers,
+          enrollmentGrowthPct: pct,
+        }),
       });
       await queryClient.invalidateQueries({ queryKey: ["capacity-scenarios"] });
-      setForm(EMPTY_FORM);
       setShowBuilder(false);
     } finally { setBuilderLoading(false); }
   };
@@ -584,112 +672,116 @@ export default function Capacity() {
           </div>
 
           {/* Scenario Builder */}
-          {showBuilder && (
-            <Card className="border-primary/30 bg-primary/5">
-              <CardHeader className="pb-3 pt-4">
-                <CardTitle className="text-sm flex items-center gap-2"><Zap className="h-4 w-4 text-primary" />Scenario Builder</CardTitle>
-                <CardDescription className="text-xs">Define parameters — the capacity engine will compute projected national metrics.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground mb-1 block">Scenario Name *</label>
-                    <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                      placeholder="e.g. Build 200 Classrooms in Nairobi..." className="h-8 text-xs" />
-                  </div>
-                  <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground mb-1 block">Description</label>
-                    <Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                      placeholder="Briefly describe the intervention..." className="h-8 text-xs" />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Category</label>
-                    <Select value={form.category} onValueChange={v => setForm(f => ({ ...f, category: v }))}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Infrastructure">Infrastructure</SelectItem>
-                        <SelectItem value="Teacher Redeployment">Teacher Redeployment</SelectItem>
-                        <SelectItem value="Enrollment Projection">Enrollment Projection</SelectItem>
-                        <SelectItem value="Infrastructure Repurposing">Infrastructure Repurposing</SelectItem>
-                        <SelectItem value="Policy">Policy</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Scope</label>
-                    <Select value={form.scope} onValueChange={v => setForm(f => ({ ...f, scope: v }))}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="National">National</SelectItem>
-                        <SelectItem value="ASAL Counties">ASAL Counties</SelectItem>
-                        <SelectItem value="Nairobi">Nairobi</SelectItem>
-                        <SelectItem value="Mombasa">Mombasa</SelectItem>
-                        <SelectItem value="Kisumu">Kisumu</SelectItem>
-                        <SelectItem value="Turkana">Turkana</SelectItem>
-                        <SelectItem value="Wajir">Wajir</SelectItem>
-                        <SelectItem value="Mandera">Mandera</SelectItem>
-                        <SelectItem value="Garissa">Garissa</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Timeline</label>
-                    <Select value={form.timeline} onValueChange={v => setForm(f => ({ ...f, timeline: v }))}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="3 months">3 months</SelectItem>
-                        <SelectItem value="6 months">6 months</SelectItem>
-                        <SelectItem value="9 months">9 months</SelectItem>
-                        <SelectItem value="12 months">12 months</SelectItem>
-                        <SelectItem value="18 months">18 months</SelectItem>
-                        <SelectItem value="24 months">24 months</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Estimated Cost</label>
-                    <Input value={form.estimatedCost} onChange={e => setForm(f => ({ ...f, estimatedCost: e.target.value }))}
-                      placeholder="e.g. KES 50M" className="h-8 text-xs" />
-                  </div>
-                </div>
+          {showBuilder && (() => {
+            const currentIntervention = INTERVENTIONS.find(i => i.id === builderIntervention)!;
+            const scaleList = currentIntervention.scales;
+            const currentScale = scaleList.find(s => s.id === builderScale) ?? scaleList[0];
+            const currentTimeline = TIMELINES.find(t => t.id === builderTimeline) ?? TIMELINES[1];
+            // Preview auto-generated name
+            const classrooms = (currentScale as any).classrooms ?? 0;
+            const teachers   = (currentScale as any).teachers   ?? 0;
+            const pct        = (currentScale as any).pct        ?? 0;
+            const previewName =
+              classrooms > 0 ? `${currentScale.label} — ${builderScope}` :
+              teachers   > 0 ? `${currentScale.label} Redeployment — ${builderScope}` :
+                               `${currentScale.label} Enrollment Growth — ${builderScope}`;
+            const previewCost =
+              classrooms > 0
+                ? (classrooms * 2_500_000 >= 1e9 ? `KES ${(classrooms * 2_500_000 / 1e9).toFixed(2)}B` : `KES ${(classrooms * 2_500_000 / 1e6).toFixed(0)}M`)
+                : teachers > 0
+                ? `KES ${(teachers * 280_000 * currentTimeline.years / 1e6).toFixed(0)}M/yr`
+                : `KES ${pct * 12}M`;
+            return (
+              <Card className="border-primary/30 bg-primary/5">
+                <CardHeader className="pb-3 pt-4">
+                  <CardTitle className="text-sm flex items-center gap-2"><Zap className="h-4 w-4 text-primary" />Scenario Builder</CardTitle>
+                  <CardDescription className="text-xs">Select an intervention type, target region, scale, and timeline — the capacity engine will project the impact on national metrics.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-5">
 
-                {/* Parameters */}
-                <div className="border-t pt-3">
-                  <p className="text-xs text-muted-foreground mb-3 font-mono uppercase tracking-wider">Intervention Parameters</p>
-                  <div className="grid grid-cols-3 gap-3">
+                  {/* 1. Intervention type — clickable cards */}
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Intervention Type</label>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {INTERVENTIONS.map(iv => (
+                        <button key={iv.id}
+                          onClick={() => {
+                            setBuilderIntervention(iv.id);
+                            setBuilderScale(iv.scales[0].id);
+                          }}
+                          className={`w-full text-left rounded-lg border px-3 py-2.5 transition-colors ${
+                            builderIntervention === iv.id
+                              ? "border-primary bg-primary/10"
+                              : "border-border/40 bg-muted/10 hover:border-primary/40 hover:bg-muted/20"
+                          }`}>
+                          <div className="flex items-center gap-2">
+                            {iv.id === "classroom-build"      && <Building2  className={`h-4 w-4 shrink-0 ${builderIntervention === iv.id ? "text-primary" : "text-muted-foreground"}`} />}
+                            {iv.id === "teacher-redeployment" && <Users       className={`h-4 w-4 shrink-0 ${builderIntervention === iv.id ? "text-primary" : "text-muted-foreground"}`} />}
+                            {iv.id === "enrollment-growth"    && <TrendingDown className={`h-4 w-4 shrink-0 ${builderIntervention === iv.id ? "text-primary" : "text-muted-foreground"}`} />}
+                            <span className={`text-xs font-medium ${builderIntervention === iv.id ? "text-foreground" : "text-muted-foreground"}`}>{iv.label}</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-2 border-l-2 border-primary/30 pl-2 leading-snug">
+                      {currentIntervention.description}
+                    </p>
+                  </div>
+
+                  {/* 2–4. Region, Scale, Timeline — dropdowns */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">New Classrooms</label>
-                      <Input type="number" min={0} value={form.newClassrooms}
-                        onChange={e => setForm(f => ({ ...f, newClassrooms: parseInt(e.target.value) || 0 }))}
-                        className="h-8 text-xs font-mono" />
-                      <p className="text-[10px] text-muted-foreground mt-0.5">@ 40 learners / classroom</p>
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Target Region</label>
+                      <Select value={builderScope} onValueChange={setBuilderScope}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {REGIONS.map(r => <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">Teachers Redeployed</label>
-                      <Input type="number" min={0} value={form.teachersRedeployed}
-                        onChange={e => setForm(f => ({ ...f, teachersRedeployed: parseInt(e.target.value) || 0 }))}
-                        className="h-8 text-xs font-mono" />
-                      <p className="text-[10px] text-muted-foreground mt-0.5">↓ 0.044 PTR per teacher</p>
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Scale / Magnitude</label>
+                      <Select value={builderScale} onValueChange={setBuilderScale}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {scaleList.map(s => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">Enrollment Growth %</label>
-                      <Input type="number" min={0} max={30} value={form.enrollmentGrowthPct}
-                        onChange={e => setForm(f => ({ ...f, enrollmentGrowthPct: parseFloat(e.target.value) || 0 }))}
-                        className="h-8 text-xs font-mono" />
-                      <p className="text-[10px] text-muted-foreground mt-0.5">Applied to national baseline</p>
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Timeline</label>
+                      <Select value={builderTimeline} onValueChange={setBuilderTimeline}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {TIMELINES.map(t => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex justify-end gap-2 pt-1">
-                  <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setShowBuilder(false); setForm(EMPTY_FORM); }}>Cancel</Button>
-                  <Button size="sm" className="h-8 text-xs gap-1.5" disabled={!form.name.trim() || builderLoading} onClick={createScenario}>
-                    <Play className="h-3 w-3" />{builderLoading ? "Running model…" : "Run Model"}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+                  {/* Preview panel */}
+                  <div className="bg-muted/20 border border-border/40 rounded-lg p-3 text-xs space-y-1">
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Scenario Preview</div>
+                    <div className="font-semibold text-sm text-primary">{previewName}</div>
+                    <div className="flex gap-4 text-muted-foreground text-[11px] mt-1">
+                      <span>Est. Cost: <span className="text-foreground font-mono">{previewCost}</span></span>
+                      <span>Timeline: <span className="text-foreground">{currentTimeline.label}</span></span>
+                      {classrooms > 0 && <span>Classrooms: <span className="text-foreground font-mono">{classrooms}</span></span>}
+                      {teachers   > 0 && <span>Teachers: <span className="text-foreground font-mono">{teachers}</span></span>}
+                      {pct        > 0 && <span>Growth target: <span className="text-foreground font-mono">{pct}%</span></span>}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setShowBuilder(false)}>Cancel</Button>
+                    <Button size="sm" className="h-8 text-xs gap-1.5" disabled={builderLoading} onClick={createScenario}>
+                      <Play className="h-3 w-3" />{builderLoading ? "Running model…" : "Run Model"}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           {/* Scenario cards */}
           <div className="space-y-3">
