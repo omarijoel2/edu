@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,7 +11,8 @@ import {
   FileText, Calculator, History, CheckCircle, Clock, AlertCircle,
   TrendingUp, TrendingDown, Activity, Bell, GitMerge, AlertTriangle,
   ClipboardCheck, BarChart4, Zap, ChevronRight, Flag, Target,
-  BookOpen, Shield, Banknote, ScrollText,
+  BookOpen, Shield, Banknote, ScrollText, Play, Building2, Users,
+  GraduationCap, Landmark, ChevronDown, RefreshCw, Info,
 } from "lucide-react";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { useSection } from "@/hooks/use-section";
@@ -24,12 +25,39 @@ export default function Executive() {
   const [updating, setUpdating] = useState<string | null>(null);
   const [expandedDecision, setExpandedDecision] = useState<string | null>(null);
 
-  const { data: kpis,          isLoading: loadingKPIs }      = useQuery<any[]>({ queryKey: ["exec-kpis"],          queryFn: () => fetch(`${BASE}/api/executive/kpis`).then(r => r.json()) });
-  const { data: alerts,        isLoading: loadingAlerts }     = useQuery<any[]>({ queryKey: ["exec-alerts"],        queryFn: () => fetch(`${BASE}/api/executive/alerts`).then(r => r.json()) });
-  const { data: briefs,        isLoading: loadingBriefs }     = useQuery<any[]>({ queryKey: ["exec-briefs"],        queryFn: () => fetch(`${BASE}/api/executive/briefs`).then(r => r.json()) });
-  const { data: scenarios,     isLoading: loadingScenarios }  = useQuery<any[]>({ queryKey: ["exec-scenarios"],     queryFn: () => fetch(`${BASE}/api/executive/scenarios`).then(r => r.json()) });
-  const { data: synthesis,     isLoading: loadingSynthesis }  = useQuery<any[]>({ queryKey: ["exec-synthesis"],     queryFn: () => fetch(`${BASE}/api/executive/cross-synthesis`).then(r => r.json()) });
-  const { data: decisions,     isLoading: loadingDecisions }  = useQuery<any[]>({ queryKey: ["exec-decisions"],     queryFn: () => fetch(`${BASE}/api/executive/decisions`).then(r => r.json()) });
+  // Scenario what-if state
+  const [scenarioIntervention, setScenarioIntervention] = useState("classroom-build");
+  const [scenarioRegion, setScenarioRegion] = useState("nairobi");
+  const [scenarioScale, setScenarioScale] = useState("500");
+  const [scenarioTimeline, setScenarioTimeline] = useState("1yr");
+  const [projectionResult, setProjectionResult] = useState<any>(null);
+  const [projecting, setProjecting] = useState(false);
+
+  const { data: kpis,            isLoading: loadingKPIs }      = useQuery<any[]>({ queryKey: ["exec-kpis"],            queryFn: () => fetch(`${BASE}/api/executive/kpis`).then(r => r.json()) });
+  const { data: alerts,          isLoading: loadingAlerts }     = useQuery<any[]>({ queryKey: ["exec-alerts"],          queryFn: () => fetch(`${BASE}/api/executive/alerts`).then(r => r.json()) });
+  const { data: briefs,          isLoading: loadingBriefs }     = useQuery<any[]>({ queryKey: ["exec-briefs"],          queryFn: () => fetch(`${BASE}/api/executive/briefs`).then(r => r.json()) });
+  const { data: scenarioOptions, isLoading: loadingScenOpts }   = useQuery<any>  ({ queryKey: ["exec-scenario-opts"],   queryFn: () => fetch(`${BASE}/api/executive/scenario-options`).then(r => r.json()) });
+  const { data: synthesis,       isLoading: loadingSynthesis }  = useQuery<any[]>({ queryKey: ["exec-synthesis"],       queryFn: () => fetch(`${BASE}/api/executive/cross-synthesis`).then(r => r.json()) });
+  const { data: decisions,       isLoading: loadingDecisions }  = useQuery<any[]>({ queryKey: ["exec-decisions"],       queryFn: () => fetch(`${BASE}/api/executive/decisions`).then(r => r.json()) });
+
+  // Reset scale when intervention type changes
+  useEffect(() => {
+    const intervention = (scenarioOptions?.interventionTypes ?? []).find((i: any) => i.id === scenarioIntervention);
+    if (intervention?.scales?.length) setScenarioScale(intervention.scales[0].id);
+    setProjectionResult(null);
+  }, [scenarioIntervention, scenarioOptions]);
+
+  const runProjection = async () => {
+    setProjecting(true);
+    try {
+      const res = await fetch(`${BASE}/api/executive/scenarios/project`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interventionType: scenarioIntervention, regionId: scenarioRegion, scaleId: scenarioScale, timelineId: scenarioTimeline }),
+      });
+      setProjectionResult(await res.json());
+    } finally { setProjecting(false); }
+  };
 
   const updateDecisionStatus = async (id: string, implementationStatus: string) => {
     setUpdating(id);
@@ -200,26 +228,24 @@ export default function Executive() {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Calculator className="h-4 w-4 text-primary" />High-Confidence Scenarios</CardTitle></CardHeader>
-              <CardContent className="px-0">
-                <Table>
-                  <TableHeader><TableRow>
-                    <TableHead className="pl-6">Scenario</TableHead>
-                    <TableHead className="text-right">Learners</TableHead>
-                    <TableHead className="pr-6 text-right">Budget Impact</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {(scenarios ?? []).filter(s => s.confidence === "high").map(s => (
-                      <TableRow key={s.id}>
-                        <TableCell className="pl-6 font-medium text-xs">{s.name}</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{formatNumber(s.affectedLearners)}</TableCell>
-                        <TableCell className={`text-right font-mono text-xs pr-6 ${s.budgetImpact < 0 ? "text-destructive" : "text-emerald-400"}`}>
-                          KES {(Math.abs(s.budgetImpact) / 1e9).toFixed(1)}B
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Calculator className="h-4 w-4 text-primary" />Scenario Workspace</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                {[
+                  { icon: <Building2 className="h-3 w-3" />, label: "Classroom Construction", tag: "infrastructure" },
+                  { icon: <Users className="h-3 w-3" />, label: "Teacher Redeployment", tag: "deployment" },
+                  { icon: <TrendingDown className="h-3 w-3" />, label: "Enrollment Management", tag: "integrity" },
+                  { icon: <Banknote className="h-3 w-3" />, label: "ASAL Capitation Premium", tag: "equity" },
+                  { icon: <GraduationCap className="h-3 w-3" />, label: "Girls Retention Bursary", tag: "equity" },
+                ].map((sc, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs">
+                    <span className="text-primary">{sc.icon}</span>
+                    <span className="text-muted-foreground flex-1">{sc.label}</span>
+                    <span className="text-[9px] font-mono bg-primary/10 border border-primary/20 text-primary px-1.5 rounded">{sc.tag}</span>
+                  </div>
+                ))}
+                <button onClick={() => setSection("scenarios")} className="w-full mt-2 border border-primary/30 bg-primary/5 hover:bg-primary/10 rounded-lg py-1.5 text-xs text-primary font-medium transition-colors flex items-center justify-center gap-1.5">
+                  <Play className="h-3 w-3" />Open Scenario Workspace
+                </button>
               </CardContent>
             </Card>
           </div>
@@ -394,68 +420,233 @@ export default function Executive() {
 
         {/* ─── SCENARIOS ─── */}
         <TabsContent value="scenarios" className="space-y-4">
-          {loadingScenarios ? <Skeleton className="h-64 w-full" /> : (<>
-            <div className="flex items-center gap-3">
-              <Badge className="text-xs bg-primary/20 text-primary border-primary/30">{(scenarios ?? []).length} Scenarios</Badge>
-              <Badge className="text-xs bg-emerald-500/15 border-emerald-500/30 text-emerald-400">{(scenarios ?? []).filter(s => s.confidence === "high").length} High Confidence</Badge>
-              <span className="text-xs text-muted-foreground">Policy levers with quantified learner impact, budget, and trade-offs</span>
-            </div>
-            {(scenarios ?? []).map(sc => {
-              const catColor = sc.category === "funding" ? "bg-amber-500/15 border-amber-500/30 text-amber-400" :
-                sc.category === "equity" ? "bg-rose-500/15 border-rose-500/30 text-rose-400" :
-                sc.category === "skills" ? "bg-primary/15 border-primary/30 text-primary" :
-                sc.category === "integrity" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" :
-                "bg-muted/30 border-muted text-muted-foreground";
-              return (
-                <Card key={sc.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${catColor}`}>{sc.category}</span>
-                          <span className="text-[9px] font-mono text-muted-foreground">{sc.lever}</span>
-                          <span className={`text-[9px] font-mono px-1 rounded border ${sc.confidence === "high" ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" : "bg-amber-500/15 border-amber-500/30 text-amber-400"}`}>{sc.confidence} confidence · {sc.implementationYears}yr</span>
-                        </div>
-                        <CardTitle className="text-sm">{sc.name}</CardTitle>
-                        <CardDescription className="text-xs mt-0.5">{sc.description}</CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="bg-muted/20 border border-border/40 rounded-lg p-3 text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">Parameter Change: </span>{sc.parameterChange}
-                    </div>
-                    <div className="text-xs"><span className="font-semibold">Projected Impact: </span><span className="text-muted-foreground">{sc.projectedImpact}</span></div>
-                    {/* Impact metrics */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                      {(sc.impactMetrics ?? []).map((m: any) => (
-                        <div key={m.label} className={`border rounded-lg p-2 text-center ${m.direction === "positive" ? "border-emerald-500/20 bg-emerald-500/5" : "border-destructive/20 bg-destructive/5"}`}>
-                          <div className="text-[10px] text-muted-foreground mb-0.5">{m.label}</div>
-                          <div className={`font-bold font-mono text-xs ${m.direction === "positive" ? "text-emerald-400" : "text-destructive"}`}>{m.value}</div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1 border-t border-border/30">
+          {loadingScenOpts ? <Skeleton className="h-64 w-full" /> : (() => {
+            const interventionList: any[] = scenarioOptions?.interventionTypes ?? [];
+            const regionList: any[] = scenarioOptions?.regions ?? [];
+            const timelineList: any[] = scenarioOptions?.timelines ?? [];
+            const currentIntervention = interventionList.find((i: any) => i.id === scenarioIntervention);
+            const scaleList: any[] = currentIntervention?.scales ?? [];
+            const iconMap: Record<string, React.ReactNode> = {
+              "classroom-build": <Building2 className="h-4 w-4" />,
+              "teacher-redeployment": <Users className="h-4 w-4" />,
+              "enrollment-growth": <TrendingDown className="h-4 w-4" />,
+              "capitation-premium": <Banknote className="h-4 w-4" />,
+              "girls-bursary": <GraduationCap className="h-4 w-4" />,
+            };
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+                {/* ── LEFT PANEL: Configuration ── */}
+                <div className="lg:col-span-2 space-y-4">
+                  <Card className="border-primary/20">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Calculator className="h-4 w-4 text-primary" />Configure What-If Model
+                      </CardTitle>
+                      <CardDescription className="text-xs">Select an intervention type, target region, scale, and implementation timeline — then run the projection</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+
+                      {/* 1. Intervention type — button cards */}
                       <div>
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Budget Impact</div>
-                        <div className={`font-bold font-mono ${sc.budgetImpact < 0 ? "text-destructive" : "text-emerald-400"}`}>
-                          {sc.budgetImpact < 0 ? "−" : "+"}KES {(Math.abs(sc.budgetImpact) / 1e9).toFixed(1)}B
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Intervention Type</label>
+                        <div className="space-y-1.5">
+                          {interventionList.map((iv: any) => (
+                            <button key={iv.id} onClick={() => setScenarioIntervention(iv.id)}
+                              className={`w-full text-left rounded-lg border px-3 py-2.5 transition-colors ${
+                                scenarioIntervention === iv.id
+                                  ? "border-primary bg-primary/10 text-foreground"
+                                  : "border-border/40 bg-muted/10 text-muted-foreground hover:border-primary/40 hover:bg-muted/20"
+                              }`}>
+                              <div className="flex items-center gap-2">
+                                <span className={scenarioIntervention === iv.id ? "text-primary" : "text-muted-foreground"}>
+                                  {iconMap[iv.id]}
+                                </span>
+                                <span className="text-xs font-medium leading-tight">{iv.label}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                        {currentIntervention && (
+                          <p className="text-[10px] text-muted-foreground mt-2 leading-snug border-l-2 border-primary/30 pl-2">{currentIntervention.description}</p>
+                        )}
+                      </div>
+
+                      {/* 2. Region dropdown */}
+                      <div>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Target Region</label>
+                        <div className="relative">
+                          <select
+                            value={scenarioRegion}
+                            onChange={e => { setScenarioRegion(e.target.value); setProjectionResult(null); }}
+                            className="w-full appearance-none rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary/60 pr-8 cursor-pointer"
+                          >
+                            {regionList.map((r: any) => (
+                              <option key={r.id} value={r.id}>{r.label}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                        {(() => {
+                          const reg = regionList.find((r: any) => r.id === scenarioRegion);
+                          return reg ? (
+                            <div className="flex gap-3 mt-1.5 text-[10px] text-muted-foreground font-mono">
+                              <span>Enrolled: {reg.enrolled.toLocaleString()}</span>
+                              <span>Utilization: {reg.utilization}%</span>
+                              <span>NER: {reg.ner}%</span>
+                            </div>
+                          ) : null;
+                        })()}
+                      </div>
+
+                      {/* 3. Scale dropdown */}
+                      <div>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Scale / Magnitude</label>
+                        <div className="relative">
+                          <select
+                            value={scenarioScale}
+                            onChange={e => { setScenarioScale(e.target.value); setProjectionResult(null); }}
+                            className="w-full appearance-none rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary/60 pr-8 cursor-pointer"
+                          >
+                            {scaleList.map((s: any) => (
+                              <option key={s.id} value={s.id}>{s.label}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                         </div>
                       </div>
+
+                      {/* 4. Timeline dropdown */}
                       <div>
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Learners Affected</div>
-                        <div className="font-bold font-mono text-primary">{formatNumber(sc.affectedLearners)}</div>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">Implementation Timeline</label>
+                        <div className="relative">
+                          <select
+                            value={scenarioTimeline}
+                            onChange={e => { setScenarioTimeline(e.target.value); setProjectionResult(null); }}
+                            className="w-full appearance-none rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary/60 pr-8 cursor-pointer"
+                          >
+                            {timelineList.map((t: any) => (
+                              <option key={t.id} value={t.id}>{t.label}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                        <p className="text-[10px] text-muted-foreground mt-1">Longer timelines allow full implementation — shorter timelines show partial effect</p>
                       </div>
+
+                      {/* Run button */}
+                      <Button onClick={runProjection} disabled={projecting} className="w-full h-9 text-sm font-semibold">
+                        {projecting
+                          ? <><RefreshCw className="h-4 w-4 mr-2 animate-spin" />Projecting…</>
+                          : <><Play className="h-4 w-4 mr-2" />Run Projection</>
+                        }
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* ── RIGHT PANEL: Results ── */}
+                <div className="lg:col-span-3 space-y-4">
+                  {!projectionResult && !projecting && (
+                    <div className="h-full flex flex-col items-center justify-center border border-dashed border-border/30 rounded-xl p-12 text-center">
+                      <Calculator className="h-12 w-12 text-muted-foreground/30 mb-3" />
+                      <p className="text-sm text-muted-foreground">Configure your intervention parameters on the left</p>
+                      <p className="text-xs text-muted-foreground/60 mt-1">Select type, region, scale, and timeline — then click Run Projection</p>
                     </div>
-                    <div className="text-xs text-muted-foreground border-t border-border/30 pt-2">
-                      <span className="font-semibold text-foreground">Trade-offs: </span>{sc.tradeoffs}
+                  )}
+                  {projecting && (
+                    <div className="space-y-3">
+                      <Skeleton className="h-20 w-full" />
+                      <div className="grid grid-cols-2 gap-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+                      <Skeleton className="h-32 w-full" />
                     </div>
-                    <div className="text-[10px] text-muted-foreground"><span className="font-semibold">Assumptions: </span>{sc.assumptions}</div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </>)}
+                  )}
+                  {projectionResult && !projecting && (() => {
+                    const pr = projectionResult;
+                    const confidenceColor = pr.confidence === "high" ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" : "text-amber-400 border-amber-500/30 bg-amber-500/10";
+                    const riskColor = pr.riskLevel === "low" ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" : pr.riskLevel === "high" ? "text-destructive border-destructive/30 bg-destructive/10" : "text-amber-400 border-amber-500/30 bg-amber-500/10";
+                    return (
+                      <div className="space-y-4">
+                        {/* Headline */}
+                        <Card className="border-primary/30 bg-primary/5">
+                          <CardContent className="pt-4 pb-3">
+                            <div className="flex items-start justify-between gap-3 mb-2">
+                              <p className="text-sm font-semibold leading-snug">{pr.headline}</p>
+                              <div className="flex flex-col gap-1 items-end shrink-0">
+                                <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${confidenceColor}`}>{pr.confidence} confidence</span>
+                                <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${riskColor}`}>{pr.riskLevel} risk</span>
+                              </div>
+                            </div>
+                            <div className="flex gap-4 text-xs">
+                              <div>
+                                <div className="text-[10px] text-muted-foreground uppercase tracking-wide">Learners Benefited</div>
+                                <div className="font-bold font-mono text-primary">{(pr.learnersBenefited ?? 0).toLocaleString()}</div>
+                              </div>
+                              <div>
+                                <div className="text-[10px] text-muted-foreground uppercase tracking-wide">Budget Required</div>
+                                <div className="font-bold font-mono text-destructive">
+                                  KES {pr.budgetKes >= 1e9 ? (pr.budgetKes / 1e9).toFixed(2) + "B" : (pr.budgetKes / 1e6).toFixed(0) + "M"}
+                                </div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        {/* Impact metrics grid */}
+                        <div className="grid grid-cols-2 gap-3">
+                          {(pr.metrics ?? []).map((m: any) => (
+                            <div key={m.label} className={`border rounded-lg p-3 ${m.direction === "positive" ? "border-emerald-500/20 bg-emerald-500/5" : "border-destructive/20 bg-destructive/5"}`}>
+                              <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1">{m.label}</div>
+                              <div className="flex items-baseline gap-2 flex-wrap">
+                                {m.before !== "—" && <span className="text-xs text-muted-foreground font-mono line-through">{m.before}</span>}
+                                <span className={`font-bold font-mono text-sm ${m.direction === "positive" ? "text-emerald-400" : "text-destructive"}`}>{m.after}</span>
+                              </div>
+                              {m.unit && m.change !== 0 && m.before !== "—" && (
+                                <div className={`text-[10px] font-mono mt-0.5 ${m.direction === "positive" ? "text-emerald-400/70" : "text-destructive/70"}`}>
+                                  {typeof m.change === "number" && m.change > 0 ? "+" : ""}{typeof m.change === "number" ? m.change.toFixed ? m.change.toFixed(m.unit === "pp" ? 1 : 0) : m.change : ""}{m.unit === "pp" ? "pp" : ""}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Assumptions */}
+                        <Card>
+                          <CardHeader className="pb-1"><CardTitle className="text-xs flex items-center gap-1.5"><Info className="h-3 w-3 text-primary" />Modelling Assumptions</CardTitle></CardHeader>
+                          <CardContent>
+                            <ul className="space-y-1">
+                              {(pr.assumptions ?? []).map((a: string, i: number) => (
+                                <li key={i} className="flex gap-2 text-xs text-muted-foreground">
+                                  <span className="text-primary shrink-0 font-mono text-[9px] mt-0.5">A{i + 1}</span>{a}
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </Card>
+
+                        {/* Key risks */}
+                        <Card className="border-amber-500/20">
+                          <CardHeader className="pb-1"><CardTitle className="text-xs flex items-center gap-1.5 text-amber-500"><AlertTriangle className="h-3 w-3" />Key Risks</CardTitle></CardHeader>
+                          <CardContent>
+                            <ul className="space-y-1">
+                              {(pr.keyRisks ?? []).map((r: string, i: number) => (
+                                <li key={i} className="flex gap-2 text-xs text-muted-foreground">
+                                  <span className="text-amber-500 shrink-0">•</span>{r}
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </Card>
+
+                        <Button variant="outline" size="sm" className="h-7 text-xs text-muted-foreground" onClick={() => setProjectionResult(null)}>
+                          <RefreshCw className="h-3 w-3 mr-1" />Clear — Run Another Scenario
+                        </Button>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            );
+          })()}
         </TabsContent>
 
         {/* ─── CROSS-MODULE SYNTHESIS ─── */}

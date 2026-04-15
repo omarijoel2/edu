@@ -373,6 +373,283 @@ router.get("/briefs", (_req, res) => {
   ]);
 });
 
+// ─── Scenario Options (dropdowns) ────────────────────────────────────────────
+
+router.get("/scenario-options", (_req, res) => {
+  res.json({
+    interventionTypes: [
+      {
+        id: "classroom-build",
+        label: "Classroom Construction Programme",
+        description: "Build new classrooms in targeted counties to relieve capacity pressure",
+        icon: "building",
+        scales: [
+          { id: "100", label: "100 Classrooms" },
+          { id: "250", label: "250 Classrooms" },
+          { id: "500", label: "500 Classrooms" },
+          { id: "1000", label: "1,000 Classrooms" },
+          { id: "2000", label: "2,000 Classrooms" },
+        ],
+      },
+      {
+        id: "teacher-redeployment",
+        label: "Teacher Redeployment Campaign",
+        description: "Redeploy TSC teachers from surplus to high-vacancy counties, with hardship allowances",
+        icon: "users",
+        scales: [
+          { id: "200", label: "200 Teachers" },
+          { id: "500", label: "500 Teachers" },
+          { id: "1000", label: "1,000 Teachers" },
+          { id: "2500", label: "2,500 Teachers" },
+          { id: "5000", label: "5,000 Teachers" },
+        ],
+      },
+      {
+        id: "enrollment-growth",
+        label: "Enrollment Growth Management",
+        description: "NEMIS verification-gated enrollment caps to reduce data inflation and ghost school exposure",
+        icon: "trending-down",
+        scales: [
+          { id: "5", label: "5% Reduction Target" },
+          { id: "10", label: "10% Reduction Target" },
+          { id: "15", label: "15% Reduction Target" },
+          { id: "20", label: "20% Reduction Target" },
+        ],
+      },
+      {
+        id: "capitation-premium",
+        label: "ASAL Capitation Premium",
+        description: "Top-up per-learner capitation in ASAL counties to close the funding equity gap",
+        icon: "banknote",
+        scales: [
+          { id: "2000", label: "KES 2,000 Premium/Learner" },
+          { id: "4600", label: "KES 4,600 Premium/Learner (Target)" },
+          { id: "7000", label: "KES 7,000 Premium/Learner (Full)" },
+        ],
+      },
+      {
+        id: "girls-bursary",
+        label: "Girls Retention Bursary",
+        description: "Unconditional term-based bursary for secondary school girls in ASAL sub-counties",
+        icon: "graduation",
+        scales: [
+          { id: "50000", label: "50,000 Girls" },
+          { id: "100000", label: "100,000 Girls" },
+          { id: "284000", label: "284,000 Girls (All ASAL)" },
+        ],
+      },
+    ],
+    regions: [
+      { id: "national", label: "National (All Counties)", enrolled: 17234567, utilization: 91.2, ner: 84.2 },
+      { id: "nairobi", label: "Nairobi County", enrolled: 1842000, utilization: 168.0, ner: 91.4 },
+      { id: "mombasa", label: "Mombasa County", enrolled: 487000, utilization: 142.0, ner: 88.7 },
+      { id: "kisumu", label: "Kisumu County", enrolled: 312000, utilization: 98.4, ner: 82.1 },
+      { id: "nakuru", label: "Nakuru County", enrolled: 428000, utilization: 94.2, ner: 83.8 },
+      { id: "asal-all", label: "All ASAL Counties (7)", enrolled: 1842000, utilization: 62.4, ner: 64.8 },
+      { id: "turkana", label: "Turkana County (ASAL)", enrolled: 284000, utilization: 58.2, ner: 61.4 },
+      { id: "mandera", label: "Mandera County (ASAL)", enrolled: 198000, utilization: 54.8, ner: 52.8 },
+      { id: "wajir", label: "Wajir County (ASAL)", enrolled: 176000, utilization: 56.4, ner: 57.2 },
+      { id: "garissa", label: "Garissa County (ASAL)", enrolled: 214000, utilization: 59.8, ner: 63.4 },
+    ],
+    timelines: [
+      { id: "6m", label: "6 Months", years: 0.5, implementationMultiplier: 0.30 },
+      { id: "1yr", label: "1 Year", years: 1.0, implementationMultiplier: 0.60 },
+      { id: "2yr", label: "2 Years", years: 2.0, implementationMultiplier: 0.85 },
+      { id: "3yr", label: "3 Years", years: 3.0, implementationMultiplier: 1.00 },
+    ],
+  });
+});
+
+// ─── Scenario Projection Engine ───────────────────────────────────────────────
+
+router.post("/scenarios/project", (req, res) => {
+  const { interventionType, regionId, scaleId, timelineId } = req.body as {
+    interventionType: string; regionId: string; scaleId: string; timelineId: string;
+  };
+
+  const regionData: Record<string, { enrolled: number; utilization: number; ner: number; label: string }> = {
+    national:  { enrolled: 17234567, utilization: 91.2, ner: 84.2, label: "National" },
+    nairobi:   { enrolled: 1842000,  utilization: 168.0, ner: 91.4, label: "Nairobi" },
+    mombasa:   { enrolled: 487000,   utilization: 142.0, ner: 88.7, label: "Mombasa" },
+    kisumu:    { enrolled: 312000,   utilization: 98.4,  ner: 82.1, label: "Kisumu" },
+    nakuru:    { enrolled: 428000,   utilization: 94.2,  ner: 83.8, label: "Nakuru" },
+    "asal-all":{ enrolled: 1842000,  utilization: 62.4,  ner: 64.8, label: "All ASAL Counties" },
+    turkana:   { enrolled: 284000,   utilization: 58.2,  ner: 61.4, label: "Turkana" },
+    mandera:   { enrolled: 198000,   utilization: 54.8,  ner: 52.8, label: "Mandera" },
+    wajir:     { enrolled: 176000,   utilization: 56.4,  ner: 57.2, label: "Wajir" },
+    garissa:   { enrolled: 214000,   utilization: 59.8,  ner: 63.4, label: "Garissa" },
+  };
+
+  const timelineMultiplier: Record<string, number> = { "6m": 0.30, "1yr": 0.60, "2yr": 0.85, "3yr": 1.00 };
+  const timelineYears: Record<string, number> = { "6m": 0.5, "1yr": 1.0, "2yr": 2.0, "3yr": 3.0 };
+  const timelineLabel: Record<string, string> = { "6m": "6 months", "1yr": "1 year", "2yr": "2 years", "3yr": "3 years" };
+
+  const region = regionData[regionId] ?? regionData["national"];
+  const mult = timelineMultiplier[timelineId] ?? 1;
+  const years = timelineYears[timelineId] ?? 1;
+  const scale = parseFloat(scaleId);
+
+  let result: any = {};
+
+  if (interventionType === "classroom-build") {
+    const learnersRelieved = Math.round(scale * 45 * mult);
+    const capacityChange = -parseFloat(((scale * 45) / region.enrolled * 100 * mult).toFixed(1));
+    const budgetKes = Math.round(scale * 2_500_000);
+    const attritionChange = -parseFloat((scale / 500 * 0.4 * mult).toFixed(2));
+    const newUtilization = Math.max(45, parseFloat((region.utilization + capacityChange).toFixed(1)));
+    result = {
+      headline: `${scale.toLocaleString()} classrooms relieve capacity pressure across ${region.label}`,
+      metrics: [
+        { label: "Capacity Utilization", before: `${region.utilization}%`, after: `${newUtilization}%`, change: capacityChange, unit: "pp", direction: capacityChange < 0 ? "positive" : "negative" },
+        { label: "Learners Relieved", before: "—", after: learnersRelieved.toLocaleString(), change: learnersRelieved, unit: "", direction: "positive" },
+        { label: "Attrition Rate", before: "7.1%", after: `${(7.1 + attritionChange).toFixed(2)}%`, change: attritionChange, unit: "pp", direction: "positive" },
+        { label: "Budget Required", before: "—", after: `KES ${(budgetKes / 1e9).toFixed(2)}B`, change: budgetKes, unit: "KES", direction: "negative" },
+      ],
+      budgetKes,
+      learnersBenefited: learnersRelieved,
+      riskLevel: scale >= 1000 ? "medium" : "low",
+      confidence: scale <= 500 ? "high" : "medium",
+      assumptions: [
+        `Standard classroom cost: KES 2.5M per unit (BoQ-based)`,
+        `Each classroom services 45 learners at standard load`,
+        `Implementation at ${(mult * 100).toFixed(0)}% completion by ${timelineLabel[timelineId]}`,
+        `Procurement via Ministry of Public Works — county co-funding of 15%`,
+      ],
+      keyRisks: [
+        scale >= 1000 ? "Large-scale procurement requires competitive tendering — 9-month lead time" : "Standard procurement timeline applies",
+        "Teacher supply must increase proportionally to avoid hollow infrastructure gains",
+        "Utilisation relief concentrated where new classrooms are sited — county-level targeting critical",
+      ],
+    };
+  } else if (interventionType === "teacher-redeployment") {
+    const attritionChange = -parseFloat((scale / 1000 * 0.3 * mult).toFixed(2));
+    const nerChange = parseFloat((scale / 2800 * 12 * mult).toFixed(1));
+    const vacancyChange = -parseFloat((scale / 2800 * 54 * mult).toFixed(1));
+    const budgetKes = Math.round(scale * 280_000 * years);
+    const learnersBenefited = Math.round(scale * 45);
+    result = {
+      headline: `${scale.toLocaleString()} teachers redeployed to high-vacancy areas of ${region.label}`,
+      metrics: [
+        { label: "Teacher Vacancy Rate (ASAL)", before: "54%", after: `${Math.max(0, 54 + vacancyChange).toFixed(1)}%`, change: vacancyChange, unit: "pp", direction: "positive" },
+        { label: "NER Improvement", before: `${region.ner}%`, after: `${Math.min(100, region.ner + nerChange).toFixed(1)}%`, change: nerChange, unit: "pp", direction: "positive" },
+        { label: "Attrition Rate", before: "7.1%", after: `${(7.1 + attritionChange).toFixed(2)}%`, change: attritionChange, unit: "pp", direction: "positive" },
+        { label: "Annual Salary Budget", before: "—", after: `KES ${(budgetKes / 1e9).toFixed(2)}B`, change: budgetKes, unit: "KES", direction: "negative" },
+      ],
+      budgetKes,
+      learnersBenefited,
+      riskLevel: scale >= 2500 ? "high" : "medium",
+      confidence: "medium",
+      assumptions: [
+        `TSC average basic salary KES 280,000/year — hardship allowance not included in baseline`,
+        `ASAL hardship allowance: additional KES 84,000/year recommended to achieve redeployment consent`,
+        `79% historical refusal rate — consent mechanism and incentive package required`,
+        `${(mult * 100).toFixed(0)}% of teachers deployed and operational within ${timelineLabel[timelineId]}`,
+      ],
+      keyRisks: [
+        "79% historical refusal rate requires compulsory redeployment powers or substantial incentive uplift",
+        "Housing provision in ASAL counties critical for teacher retention post-redeployment",
+        scale >= 2500 ? "Mass redeployment may destabilise surplus-region staffing if not carefully phased" : "Phased approach manageable within TSC deployment capacity",
+      ],
+    };
+  } else if (interventionType === "enrollment-growth") {
+    const capacityChange = -parseFloat((scale * 0.62 * mult).toFixed(1));
+    const ghostSchoolsCleared = Math.round(scale * 2.47 * mult);
+    const financialRecovery = Math.round((scale / 100) * 428_000_000 * mult);
+    const newUtilization = Math.max(45, parseFloat((region.utilization + capacityChange).toFixed(1)));
+    result = {
+      headline: `${scale}% enrollment verification target reduces ghost school exposure and capacity inflation`,
+      metrics: [
+        { label: "Capacity Utilization", before: `${region.utilization}%`, after: `${newUtilization}%`, change: capacityChange, unit: "pp", direction: capacityChange < 0 ? "positive" : "negative" },
+        { label: "Ghost Schools Cleared", before: "247", after: `${Math.max(0, 247 - ghostSchoolsCleared)}`, change: -ghostSchoolsCleared, unit: "", direction: "positive" },
+        { label: "Capitation Recovery", before: "—", after: `KES ${(financialRecovery / 1e6).toFixed(0)}M`, change: financialRecovery, unit: "KES", direction: "positive" },
+        { label: "Implementation Cost", before: "—", after: `KES ${(scale * 12_000_000 / 1e6).toFixed(0)}M`, change: scale * 12_000_000, unit: "KES", direction: "negative" },
+      ],
+      budgetKes: scale * 12_000_000,
+      learnersBenefited: Math.round((scale / 100) * region.enrolled),
+      riskLevel: scale >= 15 ? "high" : "medium",
+      confidence: scale <= 10 ? "high" : "medium",
+      assumptions: [
+        `NEMIS verification capacity scaled to handle ${(scale / 100 * region.enrolled).toFixed(0)} additional record reviews`,
+        `Graduated phase-in: ${scale}% reduction target over ${timelineLabel[timelineId]}`,
+        `County education officers trained and equipped for verification rounds`,
+        `Legal framework for de-registration of confirmed ghost schools in place`,
+      ],
+      keyRisks: [
+        "Political resistance from counties with high ghost school concentration — 14 counties at risk",
+        scale >= 15 ? "Aggressive target may affect legitimate small schools misidentified as ghosts" : "Targeted approach minimises misidentification risk",
+        "Capitation freeze may disrupt genuine learner services during transition period",
+      ],
+    };
+  } else if (interventionType === "capitation-premium") {
+    const learnersTargeted = regionId === "national" ? 1842000 : region.enrolled;
+    const budgetKes = Math.round(scale * learnersTargeted);
+    const nerChange = parseFloat((scale / 4600 * 12 * mult).toFixed(1));
+    const attritionChange = -parseFloat((scale / 4600 * 2.1 * mult).toFixed(2));
+    const gpiChange = parseFloat((scale / 4600 * 0.18 * mult).toFixed(3));
+    result = {
+      headline: `KES ${scale.toLocaleString()} capitation premium per ASAL learner — ${region.label}`,
+      metrics: [
+        { label: "NER Improvement (ASAL)", before: `${region.ner}%`, after: `${Math.min(100, region.ner + nerChange).toFixed(1)}%`, change: nerChange, unit: "pp", direction: "positive" },
+        { label: "GPI Change", before: "0.42", after: (0.42 + gpiChange).toFixed(3), change: gpiChange, unit: "", direction: "positive" },
+        { label: "Attrition Change", before: "7.1%", after: `${(7.1 + attritionChange).toFixed(2)}%`, change: attritionChange, unit: "pp", direction: "positive" },
+        { label: "Annual Budget Required", before: "—", after: `KES ${(budgetKes / 1e9).toFixed(2)}B`, change: budgetKes, unit: "KES", direction: "negative" },
+      ],
+      budgetKes,
+      learnersBenefited: learnersTargeted,
+      riskLevel: "low",
+      confidence: scale === 4600 ? "high" : "medium",
+      assumptions: [
+        `ASAL learner count: ${learnersTargeted.toLocaleString()} (NEMIS verified)`,
+        `Premium paid annually via IFMIS direct to county schools`,
+        `County education departments as implementing agents with quarterly reporting`,
+        `Equalization Fund legislative amendment required for sustainable premium`,
+      ],
+      keyRisks: [
+        "Treasury budget envelope constraint — requires KES " + (budgetKes / 1e9).toFixed(1) + "B incremental in FY2024/25",
+        "County-level fiduciary risk — robust accountability mechanism required",
+        "Premium must be sustained for 3+ years to achieve NER and attrition impact",
+      ],
+    };
+  } else if (interventionType === "girls-bursary") {
+    const girls = scale;
+    const budgetKes = Math.round(girls * 15_000 * years);
+    const gpiChange = parseFloat((girls / 284000 * 0.40 * mult).toFixed(3));
+    const transitionChange = parseFloat((girls / 284000 * 26 * mult).toFixed(1));
+    const attritionChange = -parseFloat((girls / 284000 * 8 * mult).toFixed(2));
+    result = {
+      headline: `KES 15,000/year bursary for ${girls.toLocaleString()} ASAL girls — ${region.label}`,
+      metrics: [
+        { label: "GPI Improvement", before: "0.42", after: Math.min(1.0, 0.42 + gpiChange).toFixed(3), change: gpiChange, unit: "", direction: "positive" },
+        { label: "Transition Rate Gain", before: "42%", after: `${Math.min(100, 42 + transitionChange).toFixed(1)}%`, change: transitionChange, unit: "pp", direction: "positive" },
+        { label: "Attrition Change", before: "7.1%", after: `${(7.1 + attritionChange).toFixed(2)}%`, change: attritionChange, unit: "pp", direction: "positive" },
+        { label: "Total Programme Cost", before: "—", after: `KES ${(budgetKes / 1e9).toFixed(2)}B`, change: budgetKes, unit: "KES", direction: "negative" },
+      ],
+      budgetKes,
+      learnersBenefited: girls,
+      riskLevel: "low",
+      confidence: "high",
+      assumptions: [
+        `KES 15,000/girl/year — disbursed per term via M-Pesa to household`,
+        `School coordinator verification mechanism in place — quarterly audits`,
+        `Conditionality: continued enrollment and 80% attendance threshold`,
+        `${(mult * 100).toFixed(0)}% rollout achieved within ${timelineLabel[timelineId]}`,
+      ],
+      keyRisks: [
+        "Bursary diversion risk — requires M-Pesa-to-household direct payment protocol",
+        girls < 284000 ? "Partial coverage may create inequity between targeted and non-targeted girls in same sub-county" : "Full ASAL coverage eliminates targeting inequity",
+        "Conditionality design requires careful M&E to avoid punitive unintended consequences",
+      ],
+    };
+  }
+
+  res.json({
+    interventionType, regionId, scaleId, timelineId,
+    regionLabel: region.label,
+    ...result,
+    generatedAt: new Date().toISOString(),
+  });
+});
+
 // ─── Policy Scenarios ─────────────────────────────────────────────────────────
 
 router.get("/scenarios", (_req, res) => {
