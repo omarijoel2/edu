@@ -8,6 +8,8 @@ import {
   Shield, KeyRound, AlertOctagon, Ban, UserX, UserCheck,
   Plus, Check, X, ClipboardCheck, Grid3X3, Database,
   Table2, Filter, CircleDot, MinusCircle, Settings2,
+  Sliders, ToggleLeft, ToggleRight, Server, History,
+  RotateCcw, Globe, Save, ChevronRight, Cpu,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useSection } from "@/hooks/use-section";
@@ -121,6 +123,7 @@ const sectionMeta: Record<string, { title: string; description: string }> = {
   roles:      { title: "Roles & Permissions",        description: "Granular access control — role catalogue, feature-level permission matrix (V/E/A/X per module), data policy (jurisdiction/PII/row filters), enforcement rules, custom role builder, and periodic access review workflow." },
   onboarding: { title: "Bulk Onboarding",            description: "Structured bulk user creation — select county, role, and batch size; preview generated accounts before committing to the identity store." },
   "auth-log": { title: "Auth Event Log",             description: "Chronological authentication audit trail — login successes, failures, MFA events, bypass attempts, session expirations, and admin actions." },
+  config:     { title: "System Configuration",       description: "Centralised configuration console — RAG thresholds, policy parameters, feature flags, environment settings, and versioned change history with rollback." },
 };
 
 // ─── Overview ─────────────────────────────────────────────────────────────────
@@ -1047,7 +1050,419 @@ function AuthLog() {
   );
 }
 
-// ─── Main page ────────────────────────────────────────────────────────────────
+// ─── System Configuration ─────────────────────────────────────────────────────
+const ENV_COLORS: Record<string, string> = {
+  prod: "bg-red-900/40 text-red-300 border-red-700",
+  staging: "bg-amber-900/40 text-amber-300 border-amber-700",
+  dev: "bg-blue-900/40 text-blue-300 border-blue-700",
+  all: "bg-slate-700/60 text-slate-300 border-slate-600",
+};
+const CAT_COLORS: Record<string, string> = {
+  "Thresholds": "text-amber-400",
+  "Feature Flags": "text-blue-400",
+  "Environment": "text-green-400",
+};
+
+function SystemConfig() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [tab, setTab] = React.useState<"thresholds" | "flags" | "env" | "history">("thresholds");
+
+  // ── Thresholds ──
+  const { data: thresholds = [] } = useQuery<any[]>({
+    queryKey: ["config-thresholds"],
+    queryFn: () => fetch(`${BASE}/api/admin/config/thresholds`).then(r => r.json()),
+    enabled: tab === "thresholds",
+  });
+  const [editingTh, setEditingTh] = React.useState<Record<string, string>>({});
+  const [thReason, setThReason] = React.useState<Record<string, string>>({});
+  const thresholdMutation = useMutation({
+    mutationFn: ({ id, value, reason }: { id: string; value: number; reason: string }) =>
+      fetch(`${BASE}/api/admin/config/thresholds/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value, reason }),
+      }).then(r => r.json()),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["config-thresholds"] });
+      qc.invalidateQueries({ queryKey: ["config-history"] });
+      setEditingTh(prev => { const n = { ...prev }; delete n[data.id]; return n; });
+      setThReason(prev => { const n = { ...prev }; delete n[data.id]; return n; });
+      toast({ title: "Threshold updated", description: `${data.label} set to ${data.value} ${data.unit}` });
+    },
+  });
+
+  // ── Feature Flags ──
+  const { data: flags = [] } = useQuery<any[]>({
+    queryKey: ["config-flags"],
+    queryFn: () => fetch(`${BASE}/api/admin/config/feature-flags`).then(r => r.json()),
+    enabled: tab === "flags",
+  });
+  const flagMutation = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      fetch(`${BASE}/api/admin/config/feature-flags/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      }).then(r => r.json()),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["config-flags"] });
+      qc.invalidateQueries({ queryKey: ["config-history"] });
+      toast({ title: `Feature ${data.enabled ? "enabled" : "disabled"}`, description: data.label });
+    },
+  });
+
+  // ── Environment ──
+  const [envFilter, setEnvFilter] = React.useState<string>("all");
+  const { data: envSettings = [] } = useQuery<any[]>({
+    queryKey: ["config-env"],
+    queryFn: () => fetch(`${BASE}/api/admin/config/environments`).then(r => r.json()),
+    enabled: tab === "env",
+  });
+  const [editingEnv, setEditingEnv] = React.useState<Record<string, string>>({});
+  const envMutation = useMutation({
+    mutationFn: ({ id, value }: { id: string; value: string }) =>
+      fetch(`${BASE}/api/admin/config/environments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+      }).then(r => r.json()),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["config-env"] });
+      qc.invalidateQueries({ queryKey: ["config-history"] });
+      setEditingEnv(prev => { const n = { ...prev }; delete n[data.id]; return n; });
+      toast({ title: "Setting updated", description: `${data.key} updated` });
+    },
+  });
+
+  // ── History ──
+  const { data: history = [], refetch: refetchHistory } = useQuery<any[]>({
+    queryKey: ["config-history"],
+    queryFn: () => fetch(`${BASE}/api/admin/config/history`).then(r => r.json()),
+    enabled: tab === "history",
+  });
+  const rollbackMutation = useMutation({
+    mutationFn: (id: string) =>
+      fetch(`${BASE}/api/admin/config/history/${id}/rollback`, { method: "POST" }).then(r => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["config-history"] });
+      qc.invalidateQueries({ queryKey: ["config-thresholds"] });
+      qc.invalidateQueries({ queryKey: ["config-flags"] });
+      qc.invalidateQueries({ queryKey: ["config-env"] });
+      toast({ title: "Rollback applied", description: "Configuration restored to previous value." });
+    },
+  });
+
+  const thGroups = React.useMemo(() => {
+    const m: Record<string, any[]> = {};
+    (thresholds as any[]).forEach(t => { if (!m[t.group]) m[t.group] = []; m[t.group].push(t); });
+    return m;
+  }, [thresholds]);
+
+  const flagGroups = React.useMemo(() => {
+    const m: Record<string, any[]> = {};
+    (flags as any[]).forEach(f => { if (!m[f.group]) m[f.group] = []; m[f.group].push(f); });
+    return m;
+  }, [flags]);
+
+  const filteredEnv = (envSettings as any[]).filter(e => envFilter === "all" || e.env === envFilter || e.env === "all");
+
+  const innerTabs = [
+    { id: "thresholds", label: "Thresholds & Policies", icon: Sliders },
+    { id: "flags",      label: "Feature Flags",         icon: ToggleRight },
+    { id: "env",        label: "Environment Settings",  icon: Server },
+    { id: "history",    label: "Change History",        icon: History },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Inner tabs */}
+      <div className="flex flex-wrap gap-1 border-b border-slate-700 pb-1">
+        {innerTabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id as any)}
+            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-t transition-colors ${tab === t.id ? "bg-slate-700 text-slate-100 border border-slate-600" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"}`}>
+            <t.icon size={12} />{t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Thresholds & Policies ── */}
+      {tab === "thresholds" && (
+        <div className="space-y-6">
+          <div className="text-xs text-slate-400">RAG thresholds, anomaly limits, SLA timers, and policy parameters. Changes require justification and are logged to the audit trail.</div>
+          {Object.entries(thGroups).map(([group, items]) => (
+            <div key={group}>
+              <div className="flex items-center gap-2 mb-3">
+                <Sliders size={13} className="text-amber-400" />
+                <div className="text-xs font-bold text-amber-400 uppercase tracking-widest">{group}</div>
+                <div className="flex-1 h-px bg-amber-700/30" />
+              </div>
+              <div className="space-y-2">
+                {items.map((th: any) => {
+                  const isEditing = editingTh[th.id] !== undefined;
+                  const draft = isEditing ? editingTh[th.id] : String(th.value);
+                  return (
+                    <div key={th.id} className={`bg-slate-800/50 border rounded-lg px-4 py-3 ${isEditing ? "border-amber-600/60" : "border-slate-700"}`}>
+                      <div className="flex items-start gap-4 flex-wrap">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-0.5">
+                            <span className="text-sm font-semibold text-slate-200">{th.label}</span>
+                            <span className="text-[10px] font-mono bg-slate-700/60 border border-slate-600 text-slate-400 px-1.5 py-0.5 rounded">{th.key}</span>
+                          </div>
+                          <div className="text-xs text-slate-500">{th.description}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <div className={`text-lg font-bold font-mono ${isEditing ? "text-amber-400" : "text-slate-200"}`}>
+                              {isEditing ? draft : th.value}
+                              <span className="text-xs text-slate-500 ml-1">{th.unit}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-600">range: {th.min}–{th.max}</div>
+                          </div>
+                          {!isEditing ? (
+                            <Button size="sm" variant="outline"
+                              className="h-8 w-8 p-0 border-slate-600 text-slate-400 hover:text-amber-400 hover:border-amber-600"
+                              onClick={() => setEditingTh(prev => ({ ...prev, [th.id]: String(th.value) }))}>
+                              <Settings2 size={13} />
+                            </Button>
+                          ) : (
+                            <div className="flex gap-1">
+                              <button onClick={() => { setEditingTh(prev => { const n = { ...prev }; delete n[th.id]; return n; }); setThReason(prev => { const n = { ...prev }; delete n[th.id]; return n; }); }}
+                                className="h-8 w-8 flex items-center justify-center rounded border border-slate-600 text-slate-400 hover:bg-slate-700">
+                                <X size={12} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {isEditing && (
+                        <div className="mt-3 flex gap-2 flex-wrap items-end border-t border-slate-700 pt-3">
+                          <div>
+                            <label className="text-[10px] text-slate-400 block mb-1">New Value ({th.unit})</label>
+                            <Input type="number" value={draft} min={th.min} max={th.max}
+                              onChange={e => setEditingTh(prev => ({ ...prev, [th.id]: e.target.value }))}
+                              className="bg-slate-700/60 border-amber-600/50 text-slate-200 h-8 text-sm w-32" />
+                          </div>
+                          <div className="flex-1 min-w-48">
+                            <label className="text-[10px] text-slate-400 block mb-1">Justification *</label>
+                            <Input placeholder="Reason for change…"
+                              value={thReason[th.id] ?? ""}
+                              onChange={e => setThReason(prev => ({ ...prev, [th.id]: e.target.value }))}
+                              className="bg-slate-700/60 border-slate-600 text-slate-200 h-8 text-sm" />
+                          </div>
+                          <Button size="sm" className="h-8 gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
+                            disabled={!thReason[th.id]?.trim() || thresholdMutation.isPending}
+                            onClick={() => thresholdMutation.mutate({ id: th.id, value: parseFloat(draft), reason: thReason[th.id] })}>
+                            <Save size={12} />Apply
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Feature Flags ── */}
+      {tab === "flags" && (
+        <div className="space-y-5">
+          <div className="text-xs text-slate-400">Toggle features per environment and user group. Flags marked with <span className="text-amber-400">Approval Required</span> will be queued for admin sign-off before taking effect in production.</div>
+          {Object.entries(flagGroups).map(([group, items]) => (
+            <div key={group}>
+              <div className="flex items-center gap-2 mb-3">
+                <Cpu size={13} className="text-blue-400" />
+                <div className="text-xs font-bold text-blue-400 uppercase tracking-widest">{group}</div>
+                <div className="flex-1 h-px bg-blue-700/30" />
+              </div>
+              <div className="space-y-2">
+                {items.map((flag: any) => {
+                  const currentEnabled = flag.enabled;
+                  const isPending = flagMutation.isPending && flagMutation.variables?.id === flag.id;
+                  return (
+                    <div key={flag.id} className={`bg-slate-800/50 border rounded-lg px-4 py-3 flex items-start gap-4 transition-colors ${currentEnabled ? "border-green-800/40" : "border-slate-700"}`}>
+                      <button onClick={() => flagMutation.mutate({ id: flag.id, enabled: !currentEnabled })}
+                        disabled={isPending}
+                        className={`mt-0.5 shrink-0 transition-colors ${currentEnabled ? "text-green-400 hover:text-green-300" : "text-slate-600 hover:text-slate-400"}`}>
+                        {currentEnabled ? <ToggleRight size={28} /> : <ToggleLeft size={28} />}
+                      </button>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                          <span className="text-sm font-semibold text-slate-200">{flag.label}</span>
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${ENV_COLORS[flag.environment] ?? ENV_COLORS.all}`}>
+                            {flag.environment}
+                          </span>
+                          {flag.requiresApproval && (
+                            <span className="text-[10px] bg-amber-900/40 border border-amber-700 text-amber-300 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                              <AlertTriangle size={9} />Approval Required
+                            </span>
+                          )}
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${currentEnabled ? "bg-green-900/30 border-green-700 text-green-400" : "bg-slate-700/60 border-slate-600 text-slate-500"}`}>
+                            {currentEnabled ? "ENABLED" : "DISABLED"}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500">{flag.description}</div>
+                        <div className="text-[10px] text-slate-600 mt-0.5 font-mono">{flag.key}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Environment Settings ── */}
+      {tab === "env" && (
+        <div className="space-y-4">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div className="text-xs text-slate-400">Environment-specific configuration variables. Masked secrets are managed via the secrets vault and cannot be edited here.</div>
+            <div className="flex gap-1">
+              {["all", "prod", "staging", "dev"].map(e => (
+                <button key={e} onClick={() => setEnvFilter(e)}
+                  className={`text-[10px] px-2.5 py-1 rounded border transition-colors ${envFilter === e ? (ENV_COLORS[e] ?? "bg-slate-700 text-slate-200 border-slate-600") : "bg-slate-800/50 border-slate-700 text-slate-500 hover:border-slate-500"}`}>
+                  {e === "all" ? "All Environments" : e.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            {filteredEnv.map((env: any) => {
+              const isEditing = editingEnv[env.id] !== undefined;
+              return (
+                <div key={env.id} className={`bg-slate-800/50 border rounded-lg px-4 py-3 ${isEditing ? "border-blue-600/60" : "border-slate-700"}`}>
+                  <div className="flex items-center gap-4 flex-wrap">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                        <span className="text-sm font-semibold text-slate-200 font-mono">{env.key}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded border ${ENV_COLORS[env.env] ?? ENV_COLORS.all}`}>{env.env}</span>
+                        <span className="text-[10px] bg-slate-700/60 border border-slate-600 text-slate-400 px-1.5 py-0.5 rounded">{env.group}</span>
+                        {!env.editable && <span className="text-[10px] bg-slate-800 border border-slate-600 text-slate-500 px-1.5 py-0.5 rounded flex items-center gap-0.5"><Shield size={8} />Vault-managed</span>}
+                      </div>
+                      <div className="text-xs text-slate-500">{env.description}</div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isEditing ? (
+                        <div className="flex gap-2 items-center">
+                          <Input value={editingEnv[env.id]} onChange={e => setEditingEnv(prev => ({ ...prev, [env.id]: e.target.value }))}
+                            className="bg-slate-700/60 border-blue-600/50 text-slate-200 h-8 text-sm w-56 font-mono text-xs" />
+                          <button onClick={() => setEditingEnv(prev => { const n = { ...prev }; delete n[env.id]; return n; })}
+                            className="h-8 w-8 flex items-center justify-center rounded border border-slate-600 text-slate-400 hover:bg-slate-700">
+                            <X size={12} />
+                          </button>
+                          <Button size="sm" className="h-8 gap-1 bg-blue-700 hover:bg-blue-600 text-white"
+                            disabled={envMutation.isPending}
+                            onClick={() => envMutation.mutate({ id: env.id, value: editingEnv[env.id] })}>
+                            <Save size={12} />Save
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <code className={`text-sm font-mono px-2 py-1 rounded ${env.masked ? "bg-slate-800 text-slate-500" : "bg-slate-700/60 text-slate-300"}`}>
+                            {env.value}
+                          </code>
+                          {env.editable && (
+                            <Button size="sm" variant="outline"
+                              className="h-8 w-8 p-0 border-slate-600 text-slate-400 hover:text-blue-400 hover:border-blue-600"
+                              onClick={() => setEditingEnv(prev => ({ ...prev, [env.id]: env.value }))}>
+                              <Settings2 size={13} />
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── Change History ── */}
+      {tab === "history" && (
+        <div className="space-y-3">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div className="text-xs text-slate-400">Full versioned log of all configuration changes with rollback capability. Rollback restores the previous value and creates a new history entry.</div>
+            <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs border-slate-600 text-slate-300 hover:bg-slate-700"
+              onClick={() => qc.invalidateQueries({ queryKey: ["config-history"] })}>
+              <RefreshCw size={12} />Refresh
+            </Button>
+          </div>
+          <div className="rounded-lg border border-slate-700 overflow-hidden">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-800 border-b border-slate-700">
+                  {["Timestamp", "Changed By", "Category", "Config Key", "Old → New", "Reason", "Status", "Action"].map(h => (
+                    <th key={h} className="text-left px-3 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-700/50">
+                {(history as any[]).map((h: any, i: number) => {
+                  const isPending = h.status === "pending_approval";
+                  const catColor = CAT_COLORS[h.category] ?? "text-slate-400";
+                  return (
+                    <tr key={h.id} className={`hover:bg-slate-800/50 transition-colors ${isPending ? "bg-amber-950/20" : i % 2 === 0 ? "bg-slate-900/30" : "bg-slate-800/20"}`}>
+                      <td className="px-3 py-2.5 text-slate-500 font-mono text-[10px] whitespace-nowrap">
+                        {new Date(h.timestamp).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" })}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-300">{h.changedBy.split(" ").slice(-2).join(" ")}</td>
+                      <td className={`px-3 py-2.5 font-semibold text-[10px] uppercase tracking-wide ${catColor}`}>{h.category}</td>
+                      <td className="px-3 py-2.5 font-mono text-[10px] text-slate-400">{h.key}</td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-1 text-[10px]">
+                          <span className="text-red-400 font-mono line-through">{h.oldValue}</span>
+                          <ChevronRight size={10} className="text-slate-600" />
+                          <span className="text-green-400 font-mono">{h.newValue}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-400 max-w-[180px] truncate" title={h.reason}>{h.reason}</td>
+                      <td className="px-3 py-2.5">
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${isPending ? "bg-amber-900/40 border-amber-700 text-amber-300" : "bg-green-900/20 border-green-800 text-green-500"}`}>
+                          {isPending ? "Pending" : "Applied"}
+                        </span>
+                        {h.approvedBy && !isPending && (
+                          <div className="text-[9px] text-slate-600 mt-0.5">by {h.approvedBy.split(" ").slice(-1)}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {!isPending && (
+                          <button onClick={() => rollbackMutation.mutate(h.id)}
+                            disabled={rollbackMutation.isPending}
+                            title="Rollback to previous value"
+                            className="flex items-center gap-1 text-[10px] px-2 py-1 bg-slate-700/60 border border-slate-600 text-slate-400 rounded hover:text-amber-400 hover:border-amber-600 transition-colors">
+                            <RotateCcw size={10} />Rollback
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: "Total Changes", value: (history as any[]).length, color: "text-slate-200" },
+              { label: "Pending Approval", value: (history as any[]).filter((h: any) => h.status === "pending_approval").length, color: "text-amber-400" },
+              { label: "Applied", value: (history as any[]).filter((h: any) => h.status === "applied").length, color: "text-green-400" },
+            ].map(s => (
+              <div key={s.label} className="bg-slate-800/40 border border-slate-700 rounded-lg p-3 text-center">
+                <div className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">{s.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Admin() {
   const [section] = useSection("overview");
 
@@ -1059,11 +1474,12 @@ export default function Admin() {
   const meta = sectionMeta[section] ?? sectionMeta.overview;
 
   const tabs = [
-    { id: "overview",   label: "Overview",            icon: LayoutDashboard },
+    { id: "overview",   label: "Overview",             icon: LayoutDashboard },
     { id: "users",      label: "User Registry",        icon: Users },
     { id: "roles",      label: "Roles & Permissions",  icon: Lock },
     { id: "onboarding", label: "Bulk Onboarding",      icon: UserPlus },
     { id: "auth-log",   label: "Auth Event Log",       icon: LogIn },
+    { id: "config",     label: "System Config",        icon: Settings2 },
   ];
 
   return (
@@ -1107,6 +1523,7 @@ export default function Admin() {
             {section === "roles"      && <RolesPanel />}
             {section === "onboarding" && <BulkOnboarding />}
             {section === "auth-log"   && <AuthLog />}
+            {section === "config"     && <SystemConfig />}
           </div>
         </>
       )}

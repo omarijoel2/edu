@@ -348,6 +348,154 @@ router.patch("/access-reviews/:id", (req, res) => {
   res.json({ ...(review ?? { id }), status });
 });
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// SYSTEM CONFIGURATION MODULE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── Thresholds & Policies ────────────────────────────────────────────────────
+const thresholdStore: Record<string, any> = {};
+const THRESHOLDS_SEED = [
+  // Enrollment
+  { id: "th-01", group: "Enrollment Intelligence", label: "Fill Rate — Red Threshold",         key: "enrollment_fill_red",       value: 70,   unit: "%",    min: 40,  max: 80,  description: "Enrollment below this % triggers Critical (red) RAG status" },
+  { id: "th-02", group: "Enrollment Intelligence", label: "Fill Rate — Amber Threshold",       key: "enrollment_fill_amber",     value: 85,   unit: "%",    min: 70,  max: 95,  description: "Enrollment between red and this % triggers Warning (amber) RAG" },
+  { id: "th-03", group: "Enrollment Intelligence", label: "Max County Variance",               key: "enrollment_county_variance",value: 20,   unit: "%",    min: 5,   max: 40,  description: "Max acceptable % spread between highest and lowest county enrollment" },
+  // Ghost Detection
+  { id: "th-04", group: "Ghost Detection",         label: "Ghost Learner Flag Threshold",      key: "ghost_flag_pct",            value: 5,    unit: "%",    min: 1,   max: 15,  description: "Learners flagged as ghost when absent from cross-check exceed this %" },
+  { id: "th-05", group: "Ghost Detection",         label: "Teacher Ghost Flag Threshold",      key: "ghost_teacher_pct",         value: 3,    unit: "%",    min: 1,   max: 10,  description: "Payroll teachers not found in NEMIS beyond this % triggers alert" },
+  // Capacity
+  { id: "th-06", group: "Capacity Utilisation",    label: "Capacity Over-Utilisation Alert",   key: "capacity_over_pct",         value: 110,  unit: "%",    min: 100, max: 150, description: "Institutions exceeding this % of designed capacity flagged as overcrowded" },
+  { id: "th-07", group: "Capacity Utilisation",    label: "Capacity Under-Utilisation Alert",  key: "capacity_under_pct",        value: 60,   unit: "%",    min: 30,  max: 80,  description: "Institutions below this % of designed capacity flagged as underutilised" },
+  // Attrition
+  { id: "th-08", group: "Attrition & Transition",  label: "Attrition Rate — Red",              key: "attrition_red",             value: 15,   unit: "%",    min: 5,   max: 30,  description: "Annual attrition above this % triggers red RAG" },
+  { id: "th-09", group: "Attrition & Transition",  label: "Attrition Rate — Amber",            key: "attrition_amber",           value: 8,    unit: "%",    min: 3,   max: 20,  description: "Annual attrition between amber and red threshold triggers amber" },
+  // Funding
+  { id: "th-10", group: "Funding & Capitation",    label: "Primary Capitation Rate",           key: "capitation_primary_kes",    value: 1420, unit: "KES",  min: 800, max: 3000,description: "Per-learner annual capitation grant for primary schools (KES)" },
+  { id: "th-11", group: "Funding & Capitation",    label: "Secondary Capitation Rate",         key: "capitation_secondary_kes",  value: 2650, unit: "KES",  min: 1000,max: 5000,description: "Per-learner annual capitation grant for secondary schools (KES)" },
+  { id: "th-12", group: "Funding & Capitation",    label: "Disbursement Delay Alert (days)",   key: "capitation_delay_days",     value: 45,   unit: "days", min: 14,  max: 120, description: "Alert raised when county capitation disbursement exceeds this delay" },
+  // SLA
+  { id: "th-13", group: "SLA & Response Times",    label: "Anomaly Resolution SLA",            key: "sla_anomaly_days",          value: 14,   unit: "days", min: 3,   max: 60,  description: "Max working days for flagged anomaly resolution before escalation" },
+  { id: "th-14", group: "SLA & Response Times",    label: "Data Submission SLA",               key: "sla_submission_days",       value: 7,    unit: "days", min: 1,   max: 30,  description: "Days after deadline before county data submission is flagged" },
+  // Equity
+  { id: "th-15", group: "Equity & Geography",      label: "ASAL Minimum Allocation",           key: "equity_asal_min_pct",       value: 18,   unit: "%",    min: 10,  max: 35,  description: "Minimum % of national resource envelope ring-fenced for ASAL counties" },
+  { id: "th-16", group: "Equity & Geography",      label: "Equity Index Red Threshold",        key: "equity_index_red",          value: 0.5,  unit: "index",min: 0.2, max: 0.8, description: "Counties with equity index below this value flagged as critically underserved" },
+];
+
+// ─── Feature Flags ────────────────────────────────────────────────────────────
+const flagStore: Record<string, boolean> = {};
+const FEATURE_FLAGS_SEED = [
+  { id: "ff-01", label: "Ghost Detection Module",           key: "ghost_detection",           enabled: true,  environment: "all",  group: "Intelligence Modules",   description: "Enable cross-registry ghost learner and teacher detection", requiresApproval: false },
+  { id: "ff-02", label: "Executive Decision Support",       key: "executive_decision",        enabled: true,  environment: "all",  group: "Intelligence Modules",   description: "Enable M10 scenario workspace and decision log for PS-level users", requiresApproval: false },
+  { id: "ff-03", label: "Scenario Modelling (M07)",         key: "scenario_modelling",        enabled: true,  environment: "all",  group: "Intelligence Modules",   description: "University placement scenario builder and model runner", requiresApproval: false },
+  { id: "ff-04", label: "Data Export (CSV/Excel/PDF)",      key: "data_export",               enabled: true,  environment: "prod", group: "Data & Reporting",       description: "Allow authorized roles to export module data — restricted to prod", requiresApproval: true  },
+  { id: "ff-05", label: "Bulk User Onboarding",             key: "bulk_onboarding",           enabled: true,  environment: "all",  group: "User Management",        description: "Batch user creation via CSV or form — limited to national-admin", requiresApproval: false },
+  { id: "ff-06", label: "Cross-System Reconciliation",      key: "cross_system_recon",        enabled: true,  environment: "all",  group: "Intelligence Modules",   description: "Enable M06 cross-registry reconciliation engine", requiresApproval: false },
+  { id: "ff-07", label: "MFA Enforcement (National)",       key: "mfa_enforcement",           enabled: true,  environment: "prod", group: "Security",               description: "Enforce MFA for all national-level and analyst accounts in production", requiresApproval: true  },
+  { id: "ff-08", label: "SMS Alert Notifications",          key: "sms_alerts",                enabled: false, environment: "prod", group: "Notifications",          description: "Send SMS alerts for anomalies to county officers (AfricasTalking API)", requiresApproval: true  },
+  { id: "ff-09", label: "NEMIS API Live Sync",              key: "nemis_live_sync",           enabled: false, environment: "prod", group: "Integrations",           description: "Enable real-time NEMIS API polling (replaces nightly batch)", requiresApproval: true  },
+  { id: "ff-10", label: "County Officer Self-Service",      key: "county_self_service",       enabled: false, environment: "staging", group: "User Management",     description: "Pilot: allow county officers to manage own sub-county user accounts", requiresApproval: false },
+  { id: "ff-11", label: "AI Intelligence Briefs",           key: "ai_briefs",                 enabled: false, environment: "dev",  group: "Intelligence Modules",   description: "Auto-generate executive intelligence briefs using LLM summarisation", requiresApproval: true  },
+  { id: "ff-12", label: "Audit & Compliance Module (M11)",  key: "audit_compliance",          enabled: true,  environment: "all",  group: "Intelligence Modules",   description: "M11 audit trail, compliance scorecard and inspection planning", requiresApproval: false },
+];
+
+// ─── Environment Settings ─────────────────────────────────────────────────────
+const envValueStore: Record<string, string> = {};
+const ENV_SETTINGS_SEED = [
+  { id: "env-01", key: "NEMIS_API_ENDPOINT",     group: "Integrations",    env: "prod",    value: "https://nemis.education.go.ke/api/v2",  masked: false, editable: true,  description: "NEMIS live API base URL for registry sync" },
+  { id: "env-02", key: "NEMIS_API_ENDPOINT",     group: "Integrations",    env: "staging", value: "https://staging.nemis.education.go.ke/api/v2", masked: false, editable: true, description: "NEMIS staging API base URL" },
+  { id: "env-03", key: "KNBS_API_KEY",           group: "Integrations",    env: "prod",    value: "kn***************************",          masked: true,  editable: false, description: "KNBS data access API key (masked — set via secrets manager)" },
+  { id: "env-04", key: "DATABASE_URL",           group: "Database",        env: "prod",    value: "postgres://***:***@db.eicil.go.ke:5432/eicil_prod", masked: true, editable: false, description: "Production PostgreSQL connection string" },
+  { id: "env-05", key: "SESSION_SECRET",         group: "Security",        env: "prod",    value: "••••••••••••••••••",                     masked: true,  editable: false, description: "JWT/session signing secret — managed via Vault" },
+  { id: "env-06", key: "MAX_EXPORT_ROWS",        group: "Data & Reporting",env: "all",     value: "50000",                                  masked: false, editable: true,  description: "Maximum rows per CSV/Excel export request" },
+  { id: "env-07", key: "CAPITATION_FY",          group: "Policy",          env: "all",     value: "2024/2025",                              masked: false, editable: true,  description: "Active fiscal year for capitation calculations" },
+  { id: "env-08", key: "ALERT_EMAIL_TO",         group: "Notifications",   env: "prod",    value: "anomaly-alerts@education.go.ke",         masked: false, editable: true,  description: "Primary recipient for automated anomaly alert emails" },
+  { id: "env-09", key: "LOG_LEVEL",              group: "Observability",   env: "prod",    value: "info",                                   masked: false, editable: true,  description: "Application log verbosity (debug/info/warn/error)" },
+  { id: "env-10", key: "LOG_LEVEL",              group: "Observability",   env: "dev",     value: "debug",                                  masked: false, editable: true,  description: "Development log verbosity" },
+  { id: "env-11", key: "RATE_LIMIT_RPM",         group: "Security",        env: "prod",    value: "300",                                    masked: false, editable: true,  description: "Max API requests per minute per authenticated session" },
+  { id: "env-12", key: "NEMIS_SYNC_CRON",        group: "Integrations",    env: "prod",    value: "0 2 * * *",                              masked: false, editable: true,  description: "Cron schedule for nightly NEMIS batch sync (Africa/Nairobi TZ)" },
+];
+
+// ─── Config Change History ────────────────────────────────────────────────────
+let historyIdCounter = 100;
+const configHistory: any[] = [
+  { id: "ch-001", timestamp: "2024-01-29T08:14:00Z", changedBy: "Dr. Amina Odhiambo", category: "Thresholds", key: "enrollment_fill_red", oldValue: "65", newValue: "70", reason: "Aligned with MoE 2024 performance framework", approved: true, approvedBy: "James Kipchoge", status: "applied" },
+  { id: "ch-002", timestamp: "2024-01-28T15:30:00Z", changedBy: "Dr. Amina Odhiambo", category: "Feature Flags", key: "audit_compliance", oldValue: "false", newValue: "true", reason: "M11 Audit module rollout — national level", approved: true, approvedBy: "James Kipchoge", status: "applied" },
+  { id: "ch-003", timestamp: "2024-01-27T10:00:00Z", changedBy: "James Kipchoge", category: "Thresholds", key: "capitation_primary_kes", oldValue: "1220", newValue: "1420", reason: "FY 2024/2025 budget allocation increase — Treasury circular 14/2024", approved: true, approvedBy: "Dr. Amina Odhiambo", status: "applied" },
+  { id: "ch-004", timestamp: "2024-01-25T11:00:00Z", changedBy: "Dr. Samuel Waithaka", category: "Feature Flags", key: "mfa_enforcement", oldValue: "false", newValue: "true", reason: "Security hardening — DCI recommendation post-security audit", approved: true, approvedBy: "Dr. Amina Odhiambo", status: "applied" },
+  { id: "ch-005", timestamp: "2024-01-22T14:00:00Z", changedBy: "James Kipchoge", category: "Environment", key: "MAX_EXPORT_ROWS", oldValue: "25000", newValue: "50000", reason: "County officers reporting export truncation on large datasets", approved: true, approvedBy: "Dr. Amina Odhiambo", status: "applied" },
+  { id: "ch-006", timestamp: "2024-01-20T09:00:00Z", changedBy: "Esther Njoroge", category: "Thresholds", key: "sla_anomaly_days", oldValue: "21", newValue: "14", reason: "Tighten anomaly resolution SLA per PS directive", approved: false, approvedBy: null, status: "pending_approval" },
+  { id: "ch-007", timestamp: "2024-01-18T16:00:00Z", changedBy: "Dr. Amina Odhiambo", category: "Thresholds", key: "capitation_secondary_kes", oldValue: "2420", newValue: "2650", reason: "FY 2024/2025 secondary capitation increase", approved: true, approvedBy: "James Kipchoge", status: "applied" },
+  { id: "ch-008", timestamp: "2024-01-15T08:30:00Z", changedBy: "Dr. Samuel Waithaka", category: "Feature Flags", key: "ai_briefs", oldValue: "false", newValue: "false", reason: "AI briefs feature deferred — model quality review pending", approved: true, approvedBy: "Dr. Amina Odhiambo", status: "applied" },
+];
+
+// ─── Config routes ────────────────────────────────────────────────────────────
+
+// Thresholds
+router.get("/config/thresholds", (_req, res) => {
+  const result = THRESHOLDS_SEED.map(t => ({ ...t, value: thresholdStore[t.id] !== undefined ? thresholdStore[t.id] : t.value }));
+  res.json(result);
+});
+
+router.patch("/config/thresholds/:id", (req, res) => {
+  const { id } = req.params;
+  const { value, reason } = req.body as { value: number; reason: string };
+  const th = THRESHOLDS_SEED.find(t => t.id === id);
+  if (!th) return res.status(404).json({ error: "Threshold not found" });
+  const oldValue = thresholdStore[id] !== undefined ? thresholdStore[id] : th.value;
+  thresholdStore[id] = value;
+  const entry = { id: `ch-${++historyIdCounter}`, timestamp: new Date().toISOString(), changedBy: "Dr. Amina Odhiambo", category: "Thresholds", key: th.key, oldValue: String(oldValue), newValue: String(value), reason: reason ?? "Config update", approved: true, approvedBy: "System", status: "applied" };
+  configHistory.unshift(entry);
+  return res.json({ ...th, value });
+});
+
+// Feature flags
+router.get("/config/feature-flags", (_req, res) => {
+  const result = FEATURE_FLAGS_SEED.map(f => ({ ...f, enabled: flagStore[f.id] !== undefined ? flagStore[f.id] : f.enabled }));
+  res.json(result);
+});
+
+router.patch("/config/feature-flags/:id", (req, res) => {
+  const { id } = req.params;
+  const { enabled, reason } = req.body as { enabled: boolean; reason?: string };
+  const flag = FEATURE_FLAGS_SEED.find(f => f.id === id);
+  if (!flag) return res.status(404).json({ error: "Flag not found" });
+  const oldValue = flagStore[id] !== undefined ? flagStore[id] : flag.enabled;
+  flagStore[id] = enabled;
+  const entry = { id: `ch-${++historyIdCounter}`, timestamp: new Date().toISOString(), changedBy: "Dr. Amina Odhiambo", category: "Feature Flags", key: flag.key, oldValue: String(oldValue), newValue: String(enabled), reason: reason ?? "Flag toggled", approved: !flag.requiresApproval, approvedBy: flag.requiresApproval ? null : "Auto", status: flag.requiresApproval ? "pending_approval" : "applied" };
+  configHistory.unshift(entry);
+  return res.json({ ...flag, enabled });
+});
+
+// Environment settings
+router.get("/config/environments", (_req, res) => {
+  const result = ENV_SETTINGS_SEED.map(e => ({ ...e, value: envValueStore[e.id] !== undefined ? envValueStore[e.id] : e.value }));
+  res.json(result);
+});
+
+router.patch("/config/environments/:id", (req, res) => {
+  const { id } = req.params;
+  const { value, reason } = req.body as { value: string; reason?: string };
+  const env = ENV_SETTINGS_SEED.find(e => e.id === id);
+  if (!env) return res.status(404).json({ error: "Env setting not found" });
+  if (!env.editable) return res.status(403).json({ error: "This setting is read-only" });
+  const oldValue = envValueStore[id] ?? env.value;
+  envValueStore[id] = value;
+  const entry = { id: `ch-${++historyIdCounter}`, timestamp: new Date().toISOString(), changedBy: "Dr. Amina Odhiambo", category: "Environment", key: env.key, oldValue, newValue: value, reason: reason ?? "Config update", approved: true, approvedBy: "System", status: "applied" };
+  configHistory.unshift(entry);
+  return res.json({ ...env, value });
+});
+
+// Change history
+router.get("/config/history", (_req, res) => res.json([...configHistory]));
+
+router.post("/config/history/:id/rollback", (req, res) => {
+  const { id } = req.params;
+  const entry = configHistory.find(h => h.id === id);
+  if (!entry) return res.status(404).json({ error: "History entry not found" });
+  const rollback = { id: `ch-${++historyIdCounter}`, timestamp: new Date().toISOString(), changedBy: "Dr. Amina Odhiambo", category: entry.category, key: entry.key, oldValue: entry.newValue, newValue: entry.oldValue, reason: `Rollback of ${entry.id} — restore to previous value`, approved: true, approvedBy: "System", status: "applied" };
+  configHistory.unshift(rollback);
+  return res.json(rollback);
+});
+
 // ─── Auth logs ────────────────────────────────────────────────────────────────
 router.get("/auth-logs", (req, res) => {
   const { event, county } = req.query as Record<string, string>;
